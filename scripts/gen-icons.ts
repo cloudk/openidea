@@ -27,12 +27,15 @@ function exportIcons(svg: string, files: string[]) {
 
 if (!process.argv.includes("--windows")) {
   exportIcons(logo, ["icon.png", "32x32.png", "128x128.png", "128x128@2x.png"]);
-  const macLogo = logo.replace('viewBox="0 0 70 70"', 'viewBox="-3 -3 76 76"');
-  // Icon Composer supplies the plate and outer margin. Include both in the legacy ICNS.
-  const legacyIcon = macLogo
-    .replace('viewBox="-3 -3 76 76"', 'viewBox="-12 -12 94 94"')
-    .replace("<g>", '<rect x="-3" y="-3" width="76" height="76" rx="17" fill="white"/><g>');
-  exportIcons(legacyIcon, ["icon.icns"]);
+  const macIcon = readFileSync(join(icons, "source/phpstorm-macos.svg"), "utf8").replace(
+    'width="512" height="512"',
+    'width="1024" height="1024"',
+  );
+  exportIcons(macIcon, ["icon.icns"]);
+  // Icon Composer supplies the white plate, so crop the artwork to its bounds.
+  const macLogo = macIcon
+    .replace(/<rect[^>]*\/>/, "")
+    .replace('viewBox="0 0 64 64"', 'viewBox="6.4375 6.4375 51.125 51.125"');
   writeFileSync(join(icons, "icon.icon/Assets/mark.svg"), macLogo);
 }
 exportIcons(logo, [
