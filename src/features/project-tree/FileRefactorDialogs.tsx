@@ -11,7 +11,7 @@ import { choosePath } from "@/platform/choosePath";
 import { isTauri } from "@/platform/ipc";
 import { ipcPath } from "@/platform/paths";
 import { runFileRefactoring, type FileRefactorOptions } from "./fileRefactor";
-import { projectFs } from "./fs";
+import { canOverwriteFile, projectFs } from "./fs";
 import {
   isSameOrInside,
   joinPath,
@@ -57,7 +57,7 @@ export type FileRefactorRequest =
       /** Save As always opens the copy without changing the remembered Copy option. */
       forceOpenInEditor?: boolean;
       /** Copies into `target` (`name`: the single item's new name); false keeps the dialog open. */
-      copy: (target: string, name: string | null, openInEditor: boolean) => Promise<boolean>;
+      copy: (target: string, name: string | null, openInEditor: boolean, overwrite?: boolean) => Promise<boolean>;
     };
 
 const useRequest = create<{ request: (FileRefactorRequest & { seq: number }) | null }>(() => ({ request: null }));
@@ -474,6 +474,7 @@ function CopyDialog({ request }: { request: Extract<FileRefactorRequest, { kind:
     const taken = new Set((useProjectTree.getState().listings.get(request.target) ?? []).map((e) => fold(e.name)));
     return single ? uniqueName(own, (n) => taken.has(fold(n)), !!request.dir) : "";
   });
+  const [edited, setEdited] = useState(false);
   const [openInEditor, setOpenInEditor] = useState(() => {
     if (request.forceOpenInEditor) return true;
     try {
@@ -505,8 +506,32 @@ function CopyDialog({ request }: { request: Extract<FileRefactorRequest, { kind:
       ? tx`Copy directory '${sourceName}'`
       : tx`Copy file '${sourceName}'`
     : tx`Copy ${count} items`;
-  const submit = async () => {
-    if (busy || browsing || error) return;
+  // An untouched suggestion keeps both files. Overwrite targets the original name.
+  const candidate = error || edited ? name : sourceName;
+  const conflict =
+    single &&
+    !request.dir &&
+    candidate &&
+    !isSameOrInside(dest, single) &&
+    !nameError([]) &&
+    taken.names.find((n) => fold(n) === fold(candidate));
+  const target = conflict ? joinPath(dest, conflict) : null;
+  const [replaceable, setReplaceable] = useState<string | null>(null);
+  useEffect(() => {
+    if (!single || !target || fold(single) === fold(target)) return;
+    let active = true;
+    const fs = projectFs(useProjectTree.getState().root ?? dest);
+    void canOverwriteFile(fs, single, target)
+      .catch(() => false)
+      .then((allowed) => {
+        if (active) setReplaceable(allowed ? target : null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [single, target, dest]);
+  const submit = async (overwrite = false) => {
+    if (busy || browsing || (error && !overwrite)) return;
     if (!request.forceOpenInEditor) {
       try {
         localStorage.setItem(COPY_OPEN_KEY, String(openInEditor));
@@ -515,11 +540,12 @@ function CopyDialog({ request }: { request: Extract<FileRefactorRequest, { kind:
       }
     }
     setBusy(true);
-    if (nameError(await taken.load())) {
+    if (!overwrite && nameError(await taken.load())) {
       setBusy(false);
       return;
     }
-    const ok = await request.copy(dest, single ? name : null, openInEditor && !request.dir);
+    const copyName = overwrite && conflict ? conflict : name;
+    const ok = await request.copy(dest, single ? copyName : null, openInEditor && !request.dir, overwrite);
     setBusy(false);
     if (ok) closeFileRefactorDialog();
   };
@@ -541,6 +567,9 @@ function CopyDialog({ request }: { request: Extract<FileRefactorRequest, { kind:
         )
       }
       buttons={[
+        ...(target && target === replaceable
+          ? [{ label: "Overwrite", title: target, disabled: busy || browsing, onClick: () => void submit(true) }]
+          : []),
         { label: "OK", role: "default", disabled: busy || browsing || !!error, onClick: () => void submit() },
         { label: "Cancel", role: "cancel" },
       ]}
@@ -568,7 +597,10 @@ function CopyDialog({ request }: { request: Extract<FileRefactorRequest, { kind:
                 disabled={busy}
                 invalid={!!error}
                 aria-label="New name"
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setEdited(true);
+                  setName(e.target.value);
+                }}
               />
             </>
           )}

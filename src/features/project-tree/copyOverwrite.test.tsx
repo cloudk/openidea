@@ -96,6 +96,35 @@ describe("the Copy dialog's destination", () => {
     await waitFor(() => expect(copyAs).toHaveBeenCalledExactlyOnceWith("/p/src/a.txt", `${dest}/${name}`));
   });
 
+  it("overwrites only on explicit click and keeps the source", async () => {
+    await copyTo("/p/other");
+    provideEditorService(undefined as unknown as EditorService);
+    const overwrite = await screen.findByRole("button", { name: "Overwrite" });
+    expect(size("/p/other/a.txt")).toBe(9);
+    fireEvent.click(overwrite);
+    await waitFor(() => expect(size("/p/other/a.txt")).toBe(7));
+    expect(size("/p/src/a.txt")).toBe(7);
+  });
+
+  it("restores the destination if copying the editor buffer fails", async () => {
+    const { copyAs } = await copyTo("/p/other");
+    copyAs.mockResolvedValueOnce(false);
+    fireEvent.click(await screen.findByRole("button", { name: "Overwrite" }));
+    await waitFor(() => expect(copyAs).toHaveBeenCalledWith("/p/src/a.txt", "/p/other/a.txt"));
+    await waitFor(() => expect(size("/p/other/a.txt")).toBe(9));
+  });
+
+  it("offers a separate overwrite action alongside the suggested copy name", async () => {
+    render(<FileRefactorDialogHost />);
+    act(() => openCopyDialog([node("/p/src/a.txt")]));
+    expect(screen.queryByRole("button", { name: "Overwrite" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Target directory"), { target: { value: "/p/other" } });
+    expect(await screen.findByRole("button", { name: "Overwrite" })).toBeEnabled();
+    expect(screen.getByLabelText("New name")).toHaveValue("a copy.txt");
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(size("/p/other/a.txt")).toBe(9);
+  });
+
   it("checks the folder before copying when OK comes before it was read", async () => {
     const { copyAs, ok } = await copyTo("/p/other");
     expect(ok).toBeEnabled();
@@ -118,6 +147,54 @@ describe("the Copy dialog's destination", () => {
     fireEvent.change(screen.getByLabelText("Target directory"), { target: { value: "/p/free" } });
     await act(async () => slow.forEach((resolve) => resolve()));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("copying multiple project files", () => {
+  const paths = ["/p/src/a.txt", "/p/src/b.txt", "/p/src/new.txt"];
+
+  beforeEach(async () => {
+    await fs.createFileBytes(paths[1]!, new Uint8Array(4));
+    await fs.createFileBytes(paths[2]!, new Uint8Array(2));
+    await fs.createFile("/p/other/b.txt");
+    await loadDir("/p/src", true);
+  });
+
+  it("offers Overwrite All once and copies non-conflicting files too", async () => {
+    const { ask, MessagesHost } = await vi.importActual<typeof import("@/workbench/messages")>("@/workbench/messages");
+    askMock.mockImplementationOnce(ask);
+    render(
+      <>
+        <FileRefactorDialogHost />
+        <MessagesHost />
+      </>,
+    );
+    act(() => openCopyDialog(paths.map(node)));
+    fireEvent.change(screen.getByLabelText("Target directory"), { target: { value: "/p/other" } });
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Overwrite All" }));
+    await waitFor(() => expect(size("/p/other/new.txt")).toBe(2));
+    expect(askMock).toHaveBeenCalledTimes(1);
+    expect(size("/p/other/a.txt")).toBe(7);
+    expect(size("/p/other/b.txt")).toBe(4);
+  });
+
+  it("can overwrite one file and skip the next", async () => {
+    askMock.mockResolvedValueOnce({ button: "overwrite" }).mockResolvedValueOnce({ button: "skip" });
+    await transfer(paths, "/p/other", "copy");
+    expect(askMock).toHaveBeenCalledTimes(2);
+    expect(size("/p/other/a.txt")).toBe(7);
+    expect(size("/p/other/b.txt")).toBe(0);
+    expect(size("/p/other/new.txt")).toBe(2);
+  });
+
+  it("restores a failed replacement and continues with the other files", async () => {
+    askMock.mockResolvedValue({ button: "overwriteAll" });
+    vi.spyOn(fs, "copy").mockRejectedValueOnce(new Error("write failed"));
+    await transfer(paths, "/p/other", "copy");
+    expect(size("/p/other/a.txt")).toBe(9);
+    expect(size("/p/other/b.txt")).toBe(4);
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ body: "a.txt: write failed" }));
   });
 });
 

@@ -152,7 +152,7 @@ export function validateName(raw: string, opts: ValidateOptions): NameCheck {
     if (current !== undefined && fold(s) === current) continue;
     // A nested path may go through an existing directory; the backend reports a real conflict.
     if (segments.length > 1) continue;
-    return { error: `'${segments[0]}' already exists` };
+    return { error: tx`'${name}' already exists` };
   }
   const warning = name !== name.trim() ? "Name has leading or trailing spaces" : undefined;
   return { error: null, warning };

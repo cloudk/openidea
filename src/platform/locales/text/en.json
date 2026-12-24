@@ -1,4 +1,5 @@
 {
+  "'{name}' already exists": "'{name}' already exists",
   "Refactor": "Refactor",
   "The file changed meanwhile": "The file changed meanwhile",
   "Invert Boolean": "Invert Boolean",
@@ -4685,6 +4686,7 @@
   "Overrides Global": "Overrides Global",
   "Overrides matching launch variables for new sessions.": "Overrides matching launch variables for new sessions.",
   "Overview": "Overview",
+  "Overwrite All": "Overwrite All",
   "Overwrite Branch {name}": "Overwrite Branch {name}",
   "Overwrite existing branch": "Overwrite existing branch",
   "Overwrite existing files": "Overwrite existing files",

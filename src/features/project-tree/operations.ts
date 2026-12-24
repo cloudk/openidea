@@ -20,7 +20,7 @@ import { hostTrash, type TrashSupport } from "@/platform/trash";
 import { osClipboard } from "./clipboard";
 import { lastFileRefactoring, nextFileOperation, runFileRefactoring, undoFileRefactoring } from "./fileRefactor";
 import { openFileRefactorDialog, rememberedOptions } from "./FileRefactorDialogs";
-import { beginLocalImport, projectFs } from "./fs";
+import { beginLocalImport, canOverwriteFile, projectFs } from "./fs";
 import { renameCopiedJavaType } from "./javaCopy";
 import { javaPackageAt, pastedJavaClass, withJavaPackage } from "./javaPaste";
 import { currentRoots } from "@/platform/projectRoots";
@@ -844,11 +844,35 @@ function openCopyDialogFor(
     dir,
     forceOpenInEditor: options.forceOpenInEditor ?? false,
     initialName: options.localCopyName,
-    copy: async (to, name, openInEditor) => {
+    copy: async (to, name, openInEditor, overwrite) => {
       // A file pasted from the OS still comes from disk, even if an editor has unsaved changes.
-      const first = options.localCopyName
-        ? await transfer(paths, to, "copy", name ?? undefined, "local")
-        : await copyDialogPaths(paths, to, name, dir);
+      const copy = async () =>
+        options.localCopyName
+          ? await transfer(paths, to, "copy", name ?? undefined, "local")
+          : await copyDialogPaths(paths, to, name, dir);
+      let first: string | boolean;
+      if (overwrite && name && paths.length === 1 && !dir) {
+        const targetPath = joinPath(to, name);
+        const fs = projectFs(get().root ?? "/");
+        try {
+          if (!(await canOverwriteFile(fs, paths[0]!, targetPath))) return false;
+          const result = await replaceFile(
+            targetPath,
+            async () => ((await copy()) ? [] : [targetPath]),
+            await hostTrash(),
+          );
+          if (!result || result.length) {
+            await loadDir(to, true);
+            return false;
+          }
+          first = targetPath;
+        } catch (e) {
+          fail("Some items could not be copied", e);
+          return false;
+        }
+      } else {
+        first = await copy();
+      }
       if (typeof first === "string" && openInEditor) void openFile(first, { focus: true });
       return !!first;
     },
@@ -923,7 +947,7 @@ async function replaceFile(
 type ConflictChoice = "overwrite" | "skip" | "copy";
 
 /**
- * A file dropped or pasted from outside the project whose name is taken in `target`: replace
+ * A copied file whose name is taken in `target`: replace
  * the existing one, skip it, or keep both under a new name (`Foo copy.kt`). A folder can't
  * be overwritten. `null` cancels the rest of the import.
  */
@@ -941,11 +965,14 @@ async function askNameConflict(
     icon: "warning",
     buttons: [
       ...(dir ? [] : [{ id: "overwrite", label: "Overwrite" }]),
+      ...(!dir && more ? [{ id: "overwriteAll", label: "Overwrite All" }] : []),
       { id: "skip", label: "Skip" },
       { id: "copy", label: "Create Copy", primary: true },
     ],
+    width: more && !dir ? 720 : undefined,
     checkbox: more ? "Do this for the other conflicts" : undefined,
   });
+  if (r.button === "overwriteAll") return { choice: "overwrite", all: true };
   return r.button === "overwrite" || r.button === "skip" || r.button === "copy"
     ? { choice: r.button, all: r.checked }
     : null;
@@ -953,8 +980,8 @@ async function askNameConflict(
 
 /**
  * Moves or copies `paths` into `target`. Copies take `name` (a single item) or
- * get a non-conflicting name (`Foo copy.kt`); moves refuse to overwrite. Files
- * from outside the project (`local`) whose name is taken ask first: overwrite,
+ * get a non-conflicting name (`Foo copy.kt`); moves refuse to overwrite. Multi-file copies
+ * and external imports ask about name conflicts first: overwrite,
  * skip or keep both. Pasting a single item back into its folder opens Copy.
  * Returns whether anything changed (for copies: the first copy's path).
  */
@@ -981,7 +1008,7 @@ export async function transfer(
   const newName = name;
   const local = source !== "project";
   const upload = local && isRemoteWindow() ? beginLocalImport() : undefined;
-  const ask = local && !(paths.length === 1 && newName);
+  const ask = paths.length > 1 || (local && !newName);
   const conflicts = ask ? paths.filter((p) => isTaken(nameOf(p))) : [];
   const own = new Set<string>();
   // A client path that reads like a remote project's names another machine's file.
@@ -1019,7 +1046,7 @@ export async function transfer(
       let replace = false;
       if (ask && isTaken(name) && !own.has(src)) {
         conflictsLeft--;
-        const folder = existing(name)?.kind !== "file";
+        const folder = (!local && srcIsDir) || existing(name)?.kind !== "file";
         let choice: ConflictChoice | null = forAll;
         if (!choice) {
           // oxlint-disable-next-line no-await-in-loop -- one question per conflicting file, in order
@@ -1035,21 +1062,19 @@ export async function transfer(
       }
       const to = joinPath(target, finalName);
       try {
-        if (local) {
-          const write = () => fs.importLocal(src, to, upload);
-          // oxlint-disable-next-line no-await-in-loop -- cancellation is checked per source; each import feeds the taken-name set
-          const skipped = await (replace ? replaceFile(to, write, trash) : write());
-          // Kept when asked to delete it permanently.
-          if (skipped === null) continue;
-          errors.push(...skipped);
-          if (replace && skipped.length) continue;
-        } else {
-          // oxlint-disable-next-line no-await-in-loop -- copies pick conflict-free names from the shared taken set
+        const write = async () => {
+          if (local) return fs.importLocal(src, to, upload);
           await fs.copy(src, to);
-          if (!srcIsDir)
-            // oxlint-disable-next-line no-await-in-loop -- the Java type rename follows this copy, before the next source
-            await renameCopiedJavaType(src, to).catch(() => undefined);
-        }
+          if (!srcIsDir) await renameCopiedJavaType(src, to).catch(() => undefined);
+          return [];
+        };
+        // oxlint-disable-next-line no-await-in-loop -- recheck before deleting, including when applying Overwrite All
+        if (replace && !local && !(await canOverwriteFile(fs, src, to))) continue;
+        // oxlint-disable-next-line no-await-in-loop -- each copy feeds the next item's taken-name set
+        const skipped = await (replace ? replaceFile(to, write, trash) : write());
+        if (skipped === null) continue;
+        errors.push(...skipped);
+        if (replace && skipped.length) continue;
         taken.add(caseInsensitive ? finalName.toLowerCase() : finalName);
         first ??= to;
       } catch (e) {

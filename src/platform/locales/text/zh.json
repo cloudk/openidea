@@ -1,4 +1,5 @@
 {
+  "'{name}' already exists": "“{name}”已存在",
   "The file changed meanwhile": "文件在此期间已更改",
   "Invert Boolean": "反转布尔值",
   "Other files could not be searched for '{name}'. Only the current file is updated.": "无法在其他文件中搜索“{name}”。只会更新当前文件。",
@@ -8382,6 +8383,7 @@
   "Overrides method in {names}": "重写 {names} 中的方法",
   "Overview": "概览",
   "Overwrite": "覆盖",
+  "Overwrite All": "全部覆盖",
   "Overwrite Branch {name}": "覆盖分支 {name}",
   "Overwrite existing branch": "覆盖现有分支",
   "Overwrite existing files": "覆盖现有文件",

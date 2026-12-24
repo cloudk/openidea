@@ -13,6 +13,12 @@ import { tx } from "@/platform/i18n";
 import { upsertTask } from "@/workbench/tasks";
 import { isInside, joinPath, nameOf, parentOf } from "./paths";
 
+export async function canOverwriteFile(fs: ProjectFs, source: string, target: string): Promise<boolean> {
+  const entries = await fs.readDir(parentOf(target));
+  const existing = entries.find((entry) => entry.name === nameOf(target));
+  return existing?.kind === "file" && !(await fs.sameFile(source, target));
+}
+
 export interface ProjectFs {
   readDir(path: string): Promise<FileEntry[]>;
   createFile(path: string): Promise<void>;
