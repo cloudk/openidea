@@ -422,11 +422,15 @@ fn usages(langs: &[LanguageConfig]) -> BTreeMap<String, Usage> {
         }
     }
     for (tool, lang) in registry::LANGUAGE_CLIS {
-        map.entry(tool.to_string()).or_default().languages.push(lang.to_string());
+        if langs.is_empty() || langs.iter().any(|l| l.name == *lang) {
+            map.entry(tool.to_string()).or_default().languages.push(lang.to_string());
+        }
     }
     for (plugin, host) in registry::PLUGIN_HOSTS {
-        let languages = map.get(*host).map(|u| u.languages.clone()).unwrap_or_default();
-        map.entry(plugin.to_string()).or_default().languages = languages;
+        if let Some(usage) = map.get(*host) {
+            let languages = usage.languages.clone();
+            map.entry(plugin.to_string()).or_default().languages = languages;
+        }
     }
     // A server's defaults come from the first definition using it.
     for s in langs.iter().flat_map(|l| &l.language_servers).rev() {
@@ -1104,12 +1108,7 @@ impl Tools {
     /// language definitions mention, sorted by display name.
     pub fn list(&self, langs: &[LanguageConfig]) -> Vec<ToolInfo> {
         let usage = usages(langs);
-        let mut names: Vec<String> = TOOLS.iter().map(|t| t.name.to_string()).collect();
-        for name in usage.keys() {
-            if !names.contains(name) {
-                names.push(name.clone());
-            }
-        }
+        let names: Vec<String> = usage.keys().cloned().collect();
         let next = AtomicUsize::new(0);
         let results: Mutex<Vec<ToolInfo>> = Mutex::new(Vec::with_capacity(names.len()));
         std::thread::scope(|s| {

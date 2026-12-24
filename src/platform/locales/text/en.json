@@ -5521,7 +5521,6 @@
   "Resolve…": "Resolve…",
   "Resolving WAR artifact…": "Resolving WAR artifact…",
   "Resolving reference…": "Resolving reference…",
-  "Resource Bundle": "Resource Bundle",
   "Resource Limits": "Resource Limits",
   "Resource Usage": "Resource Usage",
   "Resource type": "Resource type",
@@ -9162,5 +9161,6 @@
   "The test file name must end with .py": "The test file name must end with .py",
   "The test file name must not contain a path": "The test file name must not contain a path",
   "A class named {name} already exists and is not a unittest.TestCase": "A class named {name} already exists and is not a unittest.TestCase",
+  "Welcome to OpenPHP": "Welcome to OpenPHP",
   "pytest": "pytest"
 }

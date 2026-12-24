@@ -142,6 +142,77 @@ pub fn composer_install_with_settings(file: &Path, root: &Path, s: &Settings) ->
     composer_install(file, root)
 }
 
+/// Merge after user overrides. Changing initialization options restarts Intelephense
+/// so its workspace scan also removes previously indexed copies of excluded files.
+pub fn configure_intelephense_excludes(cfg: &mut LanguageServerConfig, root: &Path, s: &Settings) {
+    if cfg.name != "intelephense" || s.project_structure.excluded.is_empty() {
+        return;
+    }
+    let mut options =
+        cfg.initialization_options.as_ref().and_then(|v| serde_json::to_value(v).ok()).unwrap_or_else(|| json!({}));
+    if let Some(settings) = &cfg.settings {
+        merge(&mut options, settings.clone());
+    }
+    // Match the section selected by workspace/configuration, including wrapped settings.
+    let section = ["/settings/intelephense", "/intelephense", ""]
+        .into_iter()
+        .find(|path| options.pointer(path).is_some())
+        .unwrap_or("");
+    let key = format!("{section}/files/exclude");
+    let mut patterns = options.pointer(&key).and_then(Value::as_array).cloned().unwrap_or_else(|| {
+        // Intelephense 1.18.5 replaces its defaults when files.exclude is supplied.
+        [
+            "**/.git/**",
+            "**/.svn/**",
+            "**/.hg/**",
+            "**/CVS/**",
+            "**/.DS_Store/**",
+            "**/node_modules/**",
+            "**/bower_components/**",
+            "**/vendor/**/{Tests,tests}/**",
+            "**/.history/**",
+            "**/vendor/**/vendor/**",
+        ]
+        .into_iter()
+        .map(Value::from)
+        .collect()
+    });
+    for relative in &s.project_structure.excluded {
+        let relative = relative.trim_matches('/');
+        if relative.trim().is_empty()
+            || Path::new(relative).components().any(|c| !matches!(c, std::path::Component::Normal(_)))
+        {
+            continue;
+        }
+        // Absolute globs stay anchored to the owning project even with a nested composer.json.
+        let path = root.join(relative);
+        let mut literal = String::new();
+        for ch in path.to_string_lossy().replace(std::path::MAIN_SEPARATOR, "/").chars() {
+            if "\\*?[]{}()!+@".contains(ch) {
+                literal.push('\\');
+            }
+            literal.push(ch);
+        }
+        for pattern in [format!("{literal}/**"), literal] {
+            let pattern = Value::String(pattern);
+            if !patterns.contains(&pattern) {
+                patterns.push(pattern);
+            }
+        }
+    }
+    let mut layer = json!({"files": {"exclude": patterns}});
+    if !section.is_empty() {
+        layer = json!({"intelephense": layer});
+        if section == "/settings/intelephense" {
+            layer = json!({"settings": layer});
+        }
+    }
+    merge_init_options(cfg, layer.clone());
+    if let Some(settings) = &mut cfg.settings {
+        merge(settings, layer);
+    }
+}
+
 /// Gives each PHP version its own Intelephense workspace storage (below `data_dir`).
 /// Intelephense keeps the built-in functions of the version a workspace was first indexed
 /// with in that storage, and reuses them after the version changes. Without a version, or

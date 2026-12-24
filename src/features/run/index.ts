@@ -29,7 +29,6 @@ import {
   registerMenuSlotItem,
   registerOverlay,
   registerRunAnythingProvider,
-  registerRunConfigType,
   registerRunningProcessesProvider,
   registerServiceProvider,
   registerServiceSelectionItems,
@@ -80,11 +79,6 @@ import { watchJetbrainsImportOffer } from "./importOffer";
 import { registerComposerInstall } from "./composerInstall";
 import { registerNpmInstall } from "./npmInstall";
 import { registerInstallDependencies } from "./installDependencies";
-import { registerXcodeFiles } from "./xcodeFiles";
-import { registerPubspecCommands } from "./pubspec";
-import { registerGoActions } from "./goActions";
-import { registerSwiftPackageActions } from "./swiftpmActions";
-import { registerCocoaPodsActions } from "./cocoapodsActions";
 import { registerRunTabActions } from "./runTabs";
 import { invalidateCargoTargets } from "./cargoTargets";
 import { invalidateGoModules } from "./goModules";
@@ -110,9 +104,8 @@ import { runBeforeLaunch } from "./beforeLaunch";
 import { compoundChildren, createdConfigs } from "./configs";
 import { targetDebuggable, remoteDebugBlocked } from "./remote";
 import { debugOnTarget } from "./targetDebug";
-import { isDebugOnly, registerBuiltinTypes, typeForConfig } from "./types";
+import { isDebugOnly, OPENPHP_TYPES, registerBuiltinTypes, typeForConfig } from "./types";
 import { isZigBuildStep, zigDebugTarget } from "./zigDebug";
-import { junitType } from "./junitType";
 import {
   installBuildTomcatSync,
   listenForApplicationDeactivation,
@@ -121,7 +114,6 @@ import {
   updatableSessions,
 } from "./applicationUpdate";
 import { hotReload, hotReloadSession, hotRestart, syncFlutterRunApps } from "./flutterHotReload";
-import { registerFlutterBuildActions } from "./flutterBuild";
 import { selectAndroidVariant, toggleAndroidVariants } from "./AndroidVariantChooser";
 import {
   avdOf,
@@ -134,7 +126,6 @@ import {
 import { openAndroidPairDialog } from "./AndroidPairDialog";
 import { selectCMakeProfile, toggleCMakeProfiles } from "./CMakeProfileChooser";
 import { cmakeConfigureConfigs, cmakeDebugUnavailable, reloadCMakeProject, reloadCMakeProjects } from "./cmake";
-import { registerXcodeCleanActions } from "./xcodeClean";
 import { makeGutter } from "./makeGutter";
 import { npmGutter } from "./npmGutter";
 import { syncClangdDatabase } from "./clangdDatabase";
@@ -186,7 +177,6 @@ import { withChosenVariant } from "./androidVariantRun";
 import { loadDeviceProviders, onDevice } from "./devices";
 import { tx } from "@/platform/i18n";
 import { UNITY_CONFIG_KIND, UNITY_TEST_KIND, showUnityAttach } from "./unity";
-import { registerUnityTestActions } from "./unityActions";
 
 function trackFailedTestSelection(): () => void {
   let signature = "";
@@ -752,22 +742,13 @@ export function activate(): () => void {
     registerRunAnythingProvider(packageBinsRunAnything),
     registerRunAnythingProvider(commandLinesRunAnything),
     watchPackageBinsChanges(),
-    registerBuiltinTypes(),
-    registerRunConfigType(junitType),
-    registerUnityTestActions(),
-    registerGoActions(),
-    registerSwiftPackageActions(),
-    registerFlutterBuildActions(),
-    registerXcodeCleanActions(),
+    registerBuiltinTypes(OPENPHP_TYPES),
     syncCMakeBuildMenu(),
-    registerCocoaPodsActions(),
     registerRunTabActions(),
     registerComposerInstall(),
     registerNpmInstall(),
     registerInstallDependencies(),
     syncClangdDatabase(),
-    registerXcodeFiles(),
-    registerPubspecCommands(),
     registerOverlay({ id: "run.chooser", component: ConfigChooserOverlay }),
     registerOverlay({
       id: "run.editConfigs",

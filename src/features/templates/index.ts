@@ -6,13 +6,7 @@
 import { registerActions, type Action } from "@/platform/actions";
 import { getContext } from "@/platform/context";
 import { activeEditor, registerEditorContribution } from "@/editor/api";
-import {
-  notifications,
-  registerMenuGroup,
-  registerOverlay,
-  hasRunConfiguration,
-  type MenuGroupContext,
-} from "@/workbench/contributions";
+import { notifications, registerMenuGroup, registerOverlay, type MenuGroupContext } from "@/workbench/contributions";
 import {
   insertLiveTemplate,
   saveAsLiveTemplate,
@@ -36,7 +30,6 @@ import { loadEmmet } from "./emmet/model";
 import { useEmmetSettings, watchEmmetSettings } from "./emmet/store";
 import { AbbreviationDialogHost, promptAbbreviation } from "./emmet/AbbreviationDialog";
 import { tx, txPart } from "@/platform/i18n";
-import type { ProjectType } from "@/ui/projectType";
 
 const EDITOR_WHEN = "textEditorActive && !editorReadOnly && (editorFocus || !toolWindowFocus) && !embeddedEditorFocus";
 const EDIT_POINT_WHEN = `textEditorActive && (editorFocus || !toolWindowFocus) && !embeddedEditorFocus && (${EDIT_POINT_LANGUAGES.map((id) => `editorLangId == ${id}`).join(" || ")})`;
@@ -132,31 +125,6 @@ function newFileAction(t: FileTemplate): Action {
   };
 }
 
-// Generic templates (including JavaScript and TypeScript) and user or plugin templates
-// have no project type restriction.
-const templateProjectTypes: Partial<Record<string, readonly ProjectType[]>> = {
-  vue: ["vite", "node"],
-  svelte: ["vite", "node"],
-  rust: ["cargo"],
-  python: ["python"],
-  jupyter: ["python"],
-  go: ["go"],
-  "go-mod": ["go"],
-  zig: ["zig"],
-  "cpp-source": ["cmake", "make", "unreal"],
-  "cpp-header": ["cmake", "make", "unreal"],
-  php: ["php"],
-  "php-class": ["php"],
-  java: ["maven", "gradle", "android"],
-  kotlin: ["maven", "gradle", "android"],
-  "resource-bundle": ["maven", "gradle", "android"],
-};
-
-function fitsProject(id: string, known: MenuGroupContext["projectTypes"]): boolean {
-  const types = templateProjectTypes[id];
-  return !types || !known?.length || types.some((type) => known.includes(type));
-}
-
 /** New popup / New › entries: the enabled templates ("File" is the project view's own entry), then From Template…. */
 function registerNewMenuGroups(): () => void {
   const arg = (ctx: MenuGroupContext) => (ctx.paths[0] ? { directory: ctx.paths[0] } : undefined);
@@ -166,14 +134,8 @@ function registerNewMenuGroups(): () => void {
       menus: ["new"],
       order: 10,
       items: (_menu, ctx) => {
-        const directory = ctx.paths[0];
-        const tomcat = directory !== undefined && hasRunConfiguration("tomcat", directory);
         return availableFileTemplates(fileTemplates())
-          .filter((t) => {
-            if (t.id === "file") return false;
-            if (t.id === "tomcat-context") return tomcat;
-            return fitsProject(t.id, ctx.projectTypes);
-          })
+          .filter((t) => t.id !== "file")
           .map((t) => ({
             kind: "action",
             action: `templates.new.${t.id}`,
@@ -182,15 +144,6 @@ function registerNewMenuGroups(): () => void {
             icon: templateIcon(t),
           }));
       },
-    }),
-    registerMenuGroup({
-      id: "templates.newResourceBundle",
-      menus: ["new"],
-      order: 20,
-      items: (_menu, ctx) =>
-        fitsProject("resource-bundle", ctx.projectTypes)
-          ? [{ kind: "action", action: "templates.newResourceBundle", arg: arg(ctx), label: "Resource Bundle" }]
-          : [],
     }),
     registerMenuGroup({
       id: "templates.newFromTemplate",

@@ -165,9 +165,7 @@ export function WelcomeView() {
         <div className={styles.brand}>
           <img className={styles.logo} src={logo} alt="" draggable={false} />
           <span className={styles.brandText}>
-            <span className={styles.appName}>
-              <T>OpenIDEA</T>
-            </span>
+            <span className={styles.appName}>OpenPHP</span>
             {version && <span className={styles.version}>{version}</span>}
           </span>
         </div>

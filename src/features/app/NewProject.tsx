@@ -416,9 +416,12 @@ export function NewProjectDialog({
   useEffect(() => {
     commands
       .scaffoldCatalog()
-      .then(setCatalog)
+      .then((generators) => {
+        setCatalog(generators);
+        if (!preset && generators.some((g) => g.id === "php")) setSelected("php");
+      })
       .catch((e: unknown) => setCatalogError(errorText(e)));
-  }, []);
+  }, [preset]);
 
   const generator = catalog?.find((g) => g.id === selected) ?? null;
   const editedValues = edited[selected] ?? NO_VALUES;

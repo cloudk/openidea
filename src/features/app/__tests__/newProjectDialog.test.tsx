@@ -5,6 +5,7 @@ import type { Field, GeneratorInfo } from "@/bindings";
 import { NewProjectDialog, NewProjectOverlay, showNewProject } from "../NewProject";
 
 const mocks = vi.hoisted(() => ({
+  catalog: vi.fn(),
   freeName: vi.fn(),
   taken: vi.fn(),
   create: vi.fn(),
@@ -115,7 +116,7 @@ vi.mock("@/platform/ipc", async (original) => {
     isTauri: () => mocks.tauri,
     commands: {
       ...actual.commands,
-      scaffoldCatalog: () => Promise.resolve([empty, dotnet, dotnetNew, appleApp, appleFramework]),
+      scaffoldCatalog: mocks.catalog,
       scaffoldOptions: mocks.options,
       sdkDetect: mocks.detect,
       scaffoldRequirements: mocks.requirements,
@@ -141,6 +142,7 @@ vi.mock("../windows", async (original) => ({
 
 const ok = <T,>(data: T) => Promise.resolve({ status: "ok" as const, data });
 beforeEach(() => {
+  mocks.catalog.mockResolvedValue([empty, dotnet, dotnetNew, appleApp, appleFramework]);
   mocks.requirements.mockImplementation(() => ok([]));
 });
 const nameInput = () => screen.getByLabelText("Name:");
@@ -158,6 +160,14 @@ describe("File › New Project… name and location", () => {
   afterEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+  });
+
+  it("selects the PHP Composer project by default and allows an empty project", async () => {
+    mocks.catalog.mockResolvedValueOnce([empty, { ...empty, id: "php", name: "PHP", group: "PHP" }]);
+    render(<NewProjectDialog onClose={() => {}} />);
+    expect(await screen.findByRole("option", { name: "PHP", selected: true })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("option", { name: "Empty Project" }));
+    expect(screen.getByRole("option", { name: "Empty Project", selected: true })).toBeInTheDocument();
   });
 
   it("creates and opens an empty project on the connected WSL host without changing the local location", async () => {

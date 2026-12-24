@@ -225,6 +225,10 @@ impl Smoke {
         }
         let events: Events = Arc::default();
         let app = tmp.path().join("app");
+        let mut config = common::host_config(&app);
+        if language == "php" {
+            config.languages = Arc::new(ide_language::LanguageRegistry::load_openphp(None).unwrap());
+        }
         let host = Arc::new(Host::new(HostConfig {
             sink_for: Box::new({
                 let events = events.clone();
@@ -233,7 +237,7 @@ impl Smoke {
                     Arc::new(move |e: IdeEvent| events.lock().unwrap().push(e))
                 }
             }),
-            ..common::host_config(&app)
+            ..config
         }));
         if language == "java" {
             // The Java checks assert jdtls diagnostics, actions and restart events.
@@ -1626,7 +1630,54 @@ const PHP: Checks = Checks {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "language smoke: needs intelephense"]
 async fn php() {
+    let catalog = ops::scaffold::scaffold_catalog();
+    assert!(catalog.iter().any(|g| g.id == "php"));
+    assert!(catalog.iter().any(|g| g.id == "laravel"));
+    assert!(catalog.iter().all(|g| g.group == "PHP" || g.id == "empty"));
     smoke("php", PHP).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "language smoke: needs intelephense"]
+async fn php_excluded_directory() {
+    let smoke = Smoke::open(
+        "php",
+        "php-app",
+        &[
+            ("use.php", "<?php new DuplicateCommand();"),
+            ("vendor/package/Command.php", "<?php class DuplicateCommand {}"),
+            ("storage/testing/Command.php", "<?php class DuplicateCommand {}"),
+        ],
+        PHP.warm_up,
+    )
+    .await;
+    let (doc, pos) = smoke.locate(at("use.php", "new DuplicateCommand", "DuplicateCommand")).await;
+    for (exclude, count) in [("[]", 2), (r#"["storage"]"#, 1), ("[]", 2)] {
+        ops::project::settings_set(
+            &smoke.host,
+            WINDOW,
+            ide_workspace::settings::SettingsScope::Project,
+            "projectStructure.excluded".into(),
+            exclude.into(),
+        )
+        .await
+        .unwrap();
+        smoke
+            .retry("PHP excluded directory", PHP.warm_up, || async {
+                let found = ops::lsp::lsp_goto(&smoke.host, WINDOW, doc, pos, GotoKind::Definition, Some(true)).await;
+                match &found {
+                    Ok(locs)
+                        if locs.len() == count
+                            && locs.iter().any(|l| l.path.ends_with("vendor/package/Command.php")) =>
+                    {
+                        Ok(())
+                    }
+                    _ => Err(found),
+                }
+            })
+            .await;
+    }
+    smoke.shutdown().await;
 }
 
 // ---- Restart, external changes and multi-module projects (the required `Real servers` legs) ----

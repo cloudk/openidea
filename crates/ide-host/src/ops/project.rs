@@ -335,6 +335,7 @@ pub fn project_workspace_member_set(
         .into_iter()
         .filter(|p| p.root == root || p.member_excludes.read().contains_key(&root))
         .collect();
+    let runtime = host.runtime.clone();
     host.runtime.spawn_blocking(move || {
         for p in affected {
             if p.root == root {
@@ -343,6 +344,10 @@ pub fn project_workspace_member_set(
             }
             p.invalidate_scans();
             p.refresh_index_scope();
+            if key == "projectStructure.excluded" || key == "projectStructure" {
+                let lsp = p.lsp.clone();
+                runtime.spawn(async move { lsp.reconfigure().await });
+            }
             p.sink.emit(IdeEvent::ProjectRootsChanged { root: p.root.clone().into() });
         }
     });

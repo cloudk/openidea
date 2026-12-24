@@ -131,7 +131,34 @@ const BUILTIN: &[(&str, &str)] = &[
     ("zig", include_str!("../../../languages/zig.toml")),
 ];
 
+fn openphp_language(id: &str) -> bool {
+    matches!(
+        id,
+        "php"
+            | "blade"
+            | "html"
+            | "css"
+            | "javascript"
+            | "sql"
+            | "json"
+            | "jsonc"
+            | "xml"
+            | "yaml"
+            | "markdown"
+            | "shellscript"
+            | "dotenv"
+            | "ini"
+            | "http"
+            | "plaintext"
+            | "log"
+            | "diff"
+            | "ignore"
+            | "gitattributes"
+    )
+}
+
 pub struct LanguageRegistry {
+    openphp: bool,
     /// Built-in definitions and the user's `languages/*.toml`.
     base: Vec<LanguageConfig>,
     /// Languages of enabled plugins, shared by every fork; `base` wins on id clashes.
@@ -280,9 +307,20 @@ fn hashbang_runs(line: &str, interpreter: &str) -> bool {
 impl LanguageRegistry {
     /// Loads the built-in definitions plus `*.toml` overrides from `user_dir`
     /// (a user file with the same `id` replaces the built-in one).
+    pub fn load_openphp(user_dir: Option<&Path>) -> IdeResult<Self> {
+        Self::load_profile(user_dir, true)
+    }
+
     pub fn load(user_dir: Option<&Path>) -> IdeResult<Self> {
+        Self::load_profile(user_dir, false)
+    }
+
+    fn load_profile(user_dir: Option<&Path>, openphp: bool) -> IdeResult<Self> {
         let mut configs = Vec::new();
         for (name, src) in BUILTIN {
+            if openphp && !openphp_language(name) {
+                continue;
+            }
             configs.push(parse(src).map_err(|e| IdeError::internal(format!("languages/{name}.toml: {e}")))?);
         }
         if let Some(dir) = user_dir.filter(|d| d.is_dir()) {
@@ -290,13 +328,27 @@ impl LanguageRegistry {
                 let path = entry.path();
                 if path.extension().is_some_and(|e| e == "toml") {
                     match std::fs::read_to_string(&path).map_err(|e| e.to_string()).and_then(|s| parse(&s)) {
-                        Ok(cfg) => configs.push(cfg),
+                        Ok(cfg) if !openphp || openphp_language(cfg.id.as_str()) => configs.push(cfg),
+                        Ok(_) => continue,
                         Err(e) => tracing::warn!("ignoring {}: {e}", path.display()),
                     }
                 }
             }
         }
-        Ok(Self::from_configs(configs))
+        if openphp {
+            // Shared HTML and YAML definitions also register Angular and Spring support.
+            for config in &mut configs {
+                config
+                    .language_servers
+                    .retain(|server| !matches!(server.name.as_str(), "java-analyzer" | "angular-language-server"));
+                if config.id.as_str() == "html" {
+                    config.framework_ui_modes.clear();
+                }
+            }
+        }
+        let mut registry = Self::from_configs(configs);
+        registry.openphp = openphp;
+        Ok(registry)
     }
 
     /// Builds a registry from explicit configs; later entries override earlier ones by id.
@@ -311,6 +363,7 @@ impl LanguageRegistry {
         let tables = Tables::build(&languages, &FileTypes::default());
         let state = State { languages: languages.clone(), tables, plugins_revision: 0 };
         Self {
+            openphp: false,
             base: languages,
             plugins: OnceLock::new(),
             plugin_filter: None,
@@ -331,6 +384,7 @@ impl LanguageRegistry {
     /// A registry with the same definitions and no user file types (one per project).
     pub fn fork(&self) -> Self {
         let mut fork = Self::from_configs(self.base.clone());
+        fork.openphp = self.openphp;
         fork.plugin_filter = self.plugin_filter.clone();
         if let Some(p) = self.plugins.get() {
             let _ = fork.plugins.set(p.clone());
@@ -408,6 +462,9 @@ impl LanguageRegistry {
             if !languages.iter().any(|l| l.id.as_str() == id) {
                 languages.push(custom_language(id, custom));
             }
+        }
+        if self.openphp {
+            languages.retain(|language| openphp_language(language.id.as_str()));
         }
         let tables = Tables::build(&languages, file_types);
         State { languages, tables, plugins_revision }
@@ -842,6 +899,36 @@ mod tests {
 
     fn detect(reg: &LanguageRegistry, path: &str) -> String {
         reg.detect(Path::new(path), None).0
+    }
+
+    #[test]
+    fn openphp_detects_project_files_and_limits_services() {
+        let registry = LanguageRegistry::load_openphp(None).unwrap().fork();
+        assert_eq!(registry.all().len(), 20);
+        for config in registry.all() {
+            assert!(
+                config
+                    .language_servers
+                    .iter()
+                    .all(|server| { !matches!(server.name.as_str(), "java-analyzer" | "angular-language-server") })
+            );
+        }
+        for (file, language) in [
+            ("index.php", "php"),
+            ("view.blade.php", "blade"),
+            (".env", "dotenv"),
+            ("composer.json", "json"),
+            ("app.js", "javascript"),
+            ("schema.sql", "sql"),
+            ("main.py", "plaintext"),
+            ("App.java", "plaintext"),
+            ("main.rs", "plaintext"),
+        ] {
+            assert_eq!(detect(&registry, file), language, "{file}");
+        }
+        let php = registry.get(&LanguageId::new("php")).unwrap();
+        assert_eq!(php.language_servers[0].name, "intelephense");
+        assert_eq!(php.debugger.unwrap().adapter, "php-debug");
     }
 
     /// The .NET files get their SchemaStore schemas in the JSON server (#7729).

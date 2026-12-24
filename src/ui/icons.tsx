@@ -25,7 +25,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties }
 import clsx from "clsx";
 import { create } from "zustand";
 import coreRaw from "virtual:icons-core";
-import { useCustomAppIcon } from "@/platform/appIcon";
+import { useAppIcon } from "@/platform/appIcon";
 import styles from "./icons.module.css";
 
 const RAW: Record<string, string> = { ...coreRaw };
@@ -1197,14 +1197,13 @@ export interface IconProps {
 const BRAND_ICONS: ReadonlySet<string> = new Set(["openidea", "openidea-mark"]);
 
 function AppIcon(props: IconProps) {
-  const custom = useCustomAppIcon();
-  if (!custom) return <SvgIcon {...props} />;
+  const logo = useAppIcon();
   const { size = 16, className, style, label } = props;
   return (
     <img
       className={clsx(styles.icon, styles.logo, className)}
       style={style}
-      src={custom}
+      src={logo}
       width={size}
       height={size}
       alt={label ?? ""}

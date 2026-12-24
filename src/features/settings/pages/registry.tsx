@@ -34,14 +34,20 @@ const BUILTIN_PAGES = [
   ...CORE_PAGES,
   ...EDITOR_PAGES,
   ...VCS_PAGES,
-  ...EXECUTION_PAGES,
+  ...EXECUTION_PAGES.filter((page) =>
+    ["build.console", "build.run", "build.debugger"].some((id) => page.id === id || page.id.startsWith(id + ".")),
+  ),
   ...DEPLOYMENT_PAGES,
   ...RUN_TARGET_PAGES,
   ...TOOLS_PAGES,
   ...SSH_PAGES,
   REMOTE_DEVELOPMENT_PAGE,
   WEB_SERVER_PAGE,
-  ...LANGUAGE_PAGES,
+  ...LANGUAGE_PAGES.filter((page) =>
+    ["languages.php", "languages.node", "languages.markdown", "languages.jsonSchemas", "languages.prettier"].includes(
+      page.id,
+    ),
+  ),
 ];
 // Pages whose component another feature registers; listed here so their option labels stay searchable.
 const INDEXED_PAGES = [MCP_SERVER_PAGE];

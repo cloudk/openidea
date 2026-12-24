@@ -348,7 +348,7 @@ pub async fn start(config: WebServerConfig, base: PathBuf) -> IdeResult<RunningW
             web_dir.display()
         )));
     }
-    let languages = LanguageRegistry::load(Some(&config_dir.join("languages")))
+    let languages = LanguageRegistry::load_openphp(Some(&config_dir.join("languages")))
         .map(Arc::new)
         .map_err(|e| IdeError::internal(format!("language definitions: {e}")))?;
     let plugin_languages = RemotePluginLanguages::new(Some(&data_dir));

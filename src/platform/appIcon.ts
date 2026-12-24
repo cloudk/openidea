@@ -4,7 +4,7 @@
  */
 import { emit, listen } from "@tauri-apps/api/event";
 import { create } from "zustand";
-import bundledLogo from "@/assets/openidea-logo.svg";
+import bundledLogo from "@/assets/phpstorm.svg";
 import { commands, isTauri } from "./ipc";
 
 const APP_ICON_EVENT = "ide://app-icon";

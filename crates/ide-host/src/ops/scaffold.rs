@@ -12,7 +12,7 @@ use std::path::PathBuf;
 /// The project generators File › New Project offers, in list order.
 #[command(trust = always)]
 pub fn scaffold_catalog() -> Vec<GeneratorInfo> {
-    ide_scaffold::catalog()
+    ide_scaffold::catalog().into_iter().filter(|g| g.group == "PHP" || g.id == "empty").collect()
 }
 
 /// The fields a generator's project service adds for `values`; cancellable with

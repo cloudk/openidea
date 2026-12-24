@@ -38,7 +38,25 @@ const isBase = (id: string) => BUILTIN_IDS.has(id) || contributed().some((t) => 
 
 export function mergeFileTemplates(c: Pick<Customizations, "templates" | "deleted">): FileTemplate[] {
   const deleted = new Set(c.deleted);
-  const base = [...BUILTIN_FILE_TEMPLATES, ...contributed()];
+  const base = [
+    ...BUILTIN_FILE_TEMPLATES.filter((t) =>
+      [
+        "file",
+        "php",
+        "php-class",
+        "javascript",
+        "html",
+        "markdown",
+        "stylesheet",
+        "json",
+        "yaml",
+        "shell",
+        "editorconfig",
+        "gitignore",
+      ].includes(t.id),
+    ),
+    ...contributed(),
+  ];
   const out = base
     .filter((t) => !deleted.has(t.id))
     .map((t) => {

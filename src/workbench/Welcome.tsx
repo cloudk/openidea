@@ -17,9 +17,7 @@ function WelcomeFallback() {
   return (
     <div className={styles.fallback}>
       <div className={styles.brand}>
-        <span className={styles.name}>
-          <T>OpenIDEA</T>
-        </span>
+        <span className={styles.name}>OpenPHP</span>
         {version && <span className={styles.version}>{version}</span>}
       </div>
       <div className={styles.actions}>
@@ -55,7 +53,7 @@ export function Welcome() {
   const Provided = useWorkbenchSlots((s) => s.welcome);
   return (
     <div className={styles.root}>
-      <TitleBar minimal title="Welcome to OpenIDEA" />
+      <TitleBar minimal title="Welcome to OpenPHP" />
       <WindowGroupTabs />
       <main className={styles.main}>
         {Provided ? (

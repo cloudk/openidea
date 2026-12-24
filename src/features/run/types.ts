@@ -651,8 +651,10 @@ export const BUILTIN_TYPES: readonly RunConfigTypeContribution[] = [
   compound,
 ];
 
-export function registerBuiltinTypes(): () => void {
-  const disposers = BUILTIN_TYPES.map(registerRunConfigType);
+export const OPENPHP_TYPES = [phpunitType, shell, program, npm, node, compound];
+
+export function registerBuiltinTypes(types = BUILTIN_TYPES): () => void {
+  const disposers = types.map(registerRunConfigType);
   return () => disposers.forEach((d) => d());
 }
 

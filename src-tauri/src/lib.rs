@@ -254,7 +254,7 @@ pub fn run() {
                 let handle = app.handle().clone();
                 app.dialog()
                     .message(error)
-                    .title("OpenIDEA")
+                    .title("OpenPHP")
                     .kind(tauri_plugin_dialog::MessageDialogKind::Error)
                     .show(move |_| handle.exit(1));
                 return Ok(());
@@ -565,7 +565,7 @@ fn run_headless_scheduler(identifier: &str) -> i32 {
     let _ = std::fs::create_dir_all(&data_dir);
     let _ = std::fs::create_dir_all(&local_data_dir);
     ide_tools::extend_process_path(&local_data_dir);
-    let Ok(languages) = ide_language::LanguageRegistry::load(Some(&config_dir.join("languages"))) else {
+    let Ok(languages) = ide_language::LanguageRegistry::load_openphp(Some(&config_dir.join("languages"))) else {
         return 1;
     };
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("tokio runtime");

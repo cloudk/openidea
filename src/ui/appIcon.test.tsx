@@ -2,7 +2,7 @@ import { render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const app = vi.hoisted(() => ({ custom: null as string | null }));
-vi.mock("@/platform/appIcon", () => ({ useCustomAppIcon: () => app.custom }));
+vi.mock("@/platform/appIcon", () => ({ useAppIcon: () => app.custom ?? "phpstorm.svg" }));
 
 import { Icon } from "./icons";
 
@@ -31,7 +31,7 @@ describe("OpenIDEA brand icons", () => {
     expect(container.querySelector("svg")).toBeNull();
   });
 
-  it("keeps the bundled SVGs without a custom app icon", () => {
+  it("uses the bundled PHP logo for both brand icons by default", () => {
     const { container } = render(
       <>
         <Icon name="openidea" />
@@ -39,7 +39,7 @@ describe("OpenIDEA brand icons", () => {
         <Icon name="search" />
       </>,
     );
-    expect(container.querySelector("img")).toBeNull();
-    expect(container.querySelectorAll("svg")).toHaveLength(3);
+    expect(container.querySelectorAll('img[src="phpstorm.svg"]')).toHaveLength(2);
+    expect(container.querySelectorAll("svg")).toHaveLength(1);
   });
 });

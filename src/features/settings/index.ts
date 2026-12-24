@@ -50,7 +50,6 @@ import { activateSettingsWindow, relaunchSettings } from "./settingsWindow";
 import { installSettingsHost } from "./window/bridge";
 import { showAssignShortcut, useAssignShortcut } from "./keymap/assignShortcutStore";
 import { settingsSearchEntries } from "./searchIndex";
-import { activatePythonStatus } from "./languages/PythonStatus";
 import { activatePhpStatus } from "./languages/PhpStatus";
 import { activateJsonSchemaStatus } from "./languages/JsonSchemaStatus";
 import { trackIconThemePages } from "./iconThemePages";
@@ -85,7 +84,6 @@ export function activate(): () => void {
     syncDocumentationSettingsFromStorage(),
     syncExternalDocsSettingsFromStorage(),
     trackIconThemePages(),
-    activatePythonStatus(),
     activatePhpStatus(),
     activateJsonSchemaStatus(),
     unloadBuiltinPages,

@@ -188,6 +188,18 @@ fn everything_missing_on_an_empty_system() {
 }
 
 #[test]
+fn openphp_lists_only_tools_for_enabled_languages() {
+    let languages = ide_language::LanguageRegistry::load_openphp(None).unwrap().all();
+    let list = Env::new().tools().list(&languages);
+    for name in ["intelephense", "php-debug", "laravel-lsp"] {
+        assert!(find(&list, name).languages.iter().any(|language| language == "PHP"));
+    }
+    for name in ["swiftlint", "java-analyzer", "angular-language-server", "lombok", "gopls"] {
+        assert!(!list.iter().any(|tool| tool.name == name), "{name}");
+    }
+}
+
+#[test]
 fn interchangeable_servers_list_their_alternatives() {
     let env = Env::new();
     env.script(&env.sys, "curl", "exit 1");

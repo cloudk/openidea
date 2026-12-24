@@ -109,7 +109,7 @@ impl AppState {
             coalescing_sink(Arc::new(TauriSink { app: app.clone(), window: None }), runtime.clone()),
             tray_refresh.clone(),
         );
-        let languages = Arc::new(LanguageRegistry::load(Some(&config_dir.join("languages")))?);
+        let languages = Arc::new(LanguageRegistry::load_openphp(Some(&config_dir.join("languages")))?);
         let sink_app = app.clone();
         let sink_runtime = runtime.clone();
         let mobile = Arc::new(crate::mobile::Mobile::new(&config_dir, &data_dir));

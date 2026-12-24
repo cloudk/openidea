@@ -387,7 +387,7 @@ async fn run(base: PathBuf, mode: Mode) -> RunOutcome {
             return RunOutcome::exit(1);
         }
     }
-    let languages = match LanguageRegistry::load(Some(&config_dir.join("languages"))) {
+    let languages = match LanguageRegistry::load_openphp(Some(&config_dir.join("languages"))) {
         Ok(l) => Arc::new(l),
         Err(e) => {
             eprintln!("language definitions: {e}");

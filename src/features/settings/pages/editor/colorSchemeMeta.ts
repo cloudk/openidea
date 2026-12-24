@@ -1,7 +1,19 @@
 import { ATTRIBUTES } from "@/platform/colorScheme";
 
-export const LANGUAGES = [...new Set(ATTRIBUTES.map((a) => a.path[0]!))].filter(
-  (s) => !["General", "Debugger", "Language Defaults", "Console Colors", "Git", "Diff & Merge"].includes(s),
+export const LANGUAGES = [...new Set(ATTRIBUTES.map((a) => a.path[0]!))].filter((s) =>
+  [
+    "PHP",
+    "Blade",
+    "HTML",
+    "CSS",
+    "JavaScript and TypeScript",
+    "SQL",
+    "JSON",
+    "XML",
+    "YAML",
+    "Markdown",
+    "Shell Script",
+  ].includes(s),
 );
 
 /**

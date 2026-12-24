@@ -72,7 +72,7 @@ fn client(identifier: &str, args: &[String]) -> Result<(), String> {
             return Ok(());
         }
         Command::Version => {
-            println!("OpenIDEA {}", env!("CARGO_PKG_VERSION"));
+            println!("OpenPHP {}", env!("CARGO_PKG_VERSION"));
             println!("Build #{}", option_env!("OPENIDEA_BUILD").unwrap_or("dev"));
             return Ok(());
         }

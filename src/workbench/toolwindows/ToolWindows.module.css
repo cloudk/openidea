@@ -463,6 +463,11 @@
   min-height: 0;
   outline: none;
 }
+.window[data-toolwindow="project"] {
+  font-family: var(--ui-system-fonts), var(--font-icons);
+  font-size: var(--fs-ui);
+  color: var(--fg);
+}
 .window[hidden] {
   display: none;
 }
