@@ -17,6 +17,7 @@
     "src/editor/core/cm/astro/parser*.ts",
     "fixtures",
     "vendor",
+    "crates/ide-host/src/plugins/bundled/*/",
     "plugins",
     "test-results",
     "playwright-report",

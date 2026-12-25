@@ -49,7 +49,7 @@ import {
   type GeneralExtras,
   type NotificationsValid,
 } from "./behaviorSchema";
-import { isThemeChoiceId, type ThemeChoiceId } from "@/platform/themes";
+import { DEFAULT_THEME, isThemeChoiceId, type ThemeChoiceId } from "@/platform/themes";
 import { DEFAULT_REMOTE_IDLE_MINUTES, validRemoteIdleMinutes } from "@/platform/remoteIdle";
 import {
   COLOR_MAPPINGS,
@@ -311,10 +311,10 @@ export const DEFAULT_SETTINGS: ValidSettings = {
     closeTabsWithWindow: false,
     ...DEFAULT_GENERAL_EXTRAS,
   },
-  appearance: { theme: "light", accent: "#3871e1", uiFontSize: 13, locale: "en", ...DEFAULT_APPEARANCE_EXTRAS },
+  appearance: { theme: DEFAULT_THEME, accent: "#3871e1", uiFontSize: 13, locale: "en", ...DEFAULT_APPEARANCE_EXTRAS },
   editor: {
-    fontFamily: "JetBrains Mono",
-    fontSize: 13,
+    fontFamily: "Menlo",
+    fontSize: 14,
     lineHeight: 22,
     tabSize: 4,
     insertSpaces: true,

@@ -87,7 +87,7 @@ describe("unversioned grouping in View Options", () => {
   });
 
   it("lists untracked files under Unstaged Changes with the staging area, with a choice of its own", () => {
-    useProject.setState({ settings: { vcs: { git: { stagingArea: true } } } as never });
+    useProject.setState({ settings: { vcs: { commit: { nonModal: true }, git: { stagingArea: true } } } as never });
     const view = render(<ChangesTree mode="commit" />);
     expect(screen.queryByText("Unversioned Files")).toBeNull();
     expect(screen.getByText("Unstaged Changes")).toBeTruthy();

@@ -76,6 +76,7 @@ const diffs = [
   { path: "binary.dat", before: null, after: null, patch: "binary patch" },
 ];
 beforeEach(() => {
+  useProject.setState({ settings: { vcs: { commit: { nonModal: true } } } as never });
   vi.clearAllMocks();
   mocks.patch.mockResolvedValue(null);
   useVcs.setState({ root: "/repo", roots: [], repo: null, available: false, status: [] });

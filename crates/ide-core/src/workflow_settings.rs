@@ -348,7 +348,7 @@ pub struct CommitSettings {
 impl Default for CommitSettings {
     fn default() -> Self {
         Self {
-            non_modal: true,
+            non_modal: false,
             include_changes_by_default: true,
             commit_all_when_nothing_staged: true,
             clear_initial_message: false,

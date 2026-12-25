@@ -19,6 +19,7 @@ mod api;
 pub(crate) use api::net_runtime;
 mod auth;
 mod build_graph;
+mod bundled;
 pub mod commands;
 pub mod commit;
 mod console_rules;

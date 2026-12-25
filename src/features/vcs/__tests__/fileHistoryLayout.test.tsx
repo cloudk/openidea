@@ -1,3 +1,4 @@
+import { useProject } from "@/platform/project";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -95,6 +96,7 @@ const withPreview = (historyDiffLocation: DiffLocation, diffPreview = true) =>
   useLogOptions.setState({ historyDiffLocation, diffPreview });
 
 beforeEach(() => {
+  useProject.setState({ settings: { vcs: { commit: { nonModal: true } } } as never });
   api.kind = "file";
   api.files = [{ path: "main.go", kind: "modified", oldPath: null }];
   localStorage.clear();

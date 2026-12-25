@@ -5,6 +5,7 @@ import { create } from "zustand";
 import { call, commands, isTauri } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import {
+  DEFAULT_THEME,
   baseTheme,
   isBuiltinTheme,
   isThemeChoiceId,
@@ -69,7 +70,7 @@ export function resolveThemeChoice(a: AppearanceLike | undefined, systemLight: b
   const concrete = (v: string | undefined, d: "dark" | "light") => (isThemeChoiceId(v) ? v : d);
   if (a?.syncWithOs || a?.theme === "system")
     return systemLight ? concrete(a?.preferredLightTheme, "light") : concrete(a?.preferredDarkTheme, "dark");
-  return concrete(a?.theme, "light");
+  return a?.theme == null ? DEFAULT_THEME : concrete(a.theme, "light");
 }
 
 /**

@@ -1,3 +1,4 @@
+import { useProject } from "@/platform/project";
 import { describe, expect, it } from "vitest";
 import type { FileStatus } from "@/bindings";
 import { buildChangeTree, changeFileNodes } from "../changes";
@@ -44,6 +45,7 @@ describe("the changes tree's diff chain", () => {
   const status = [fs("a.ts", null, "modified"), fs("b.ts", "modified", null), fs("new.ts", null, "untracked")];
 
   it("goes on past the last change into the unversioned files, as IDEA's Commit diff does", () => {
+    useProject.setState({ settings: { vcs: { commit: { nonModal: true } } } as never });
     const tree = buildChangeTree(status, "/r", false);
     const last = changeFileNodes(tree).find((n) => n.path === "/r/b.ts")!;
     const data = changeTreeDiffData(tree, last);

@@ -45,6 +45,7 @@ const modal = () => useProject.setState({ settings: { vcs: { commit: { nonModal:
 let unregister: () => void;
 
 beforeEach(() => {
+  useProject.setState({ settings: { vcs: { commit: { nonModal: true } } } as Settings });
   opened.mockClear();
   diffWindow.mockClear();
   separateWindow.mockReset();
@@ -221,7 +222,7 @@ it("opens the front diff window from the modal Local Changes selection (⌘D)", 
 });
 
 it("keeps the editor diff outside the modal interface with the Commit window focused", async () => {
-  useProject.setState({ settings: null });
+  useProject.setState({ settings: { vcs: { commit: { nonModal: true } } } as Settings });
   setContext("activeToolWindow", "commit");
   useCommit.setState({ selection: ["/repo/b.ts"] });
   await getAction("vcs.showDiff")!.run({ arg: undefined, ctx: { vcsAvailable: true } });
@@ -230,7 +231,7 @@ it("keeps the editor diff outside the modal interface with the Commit window foc
 });
 
 it("opens Show Diff in a separate window when Open diff as editor tab is off", async () => {
-  useProject.setState({ settings: { vcs: { diffAsEditorTab: false } } as Settings });
+  useProject.setState({ settings: { vcs: { commit: { nonModal: true }, diffAsEditorTab: false } } as Settings });
   await getAction("vcs.showDiff")!.run({ arg: "/repo/b.ts", ctx: { vcsAvailable: true } });
   expect(separateWindow).toHaveBeenCalledTimes(1);
   expect(separateWindow.mock.calls[0]![0]).toMatchObject({ path: "/repo/b.ts" });
@@ -246,7 +247,7 @@ it("openVcsDiff opens the front window under the modal interface", async () => {
 });
 
 it("openVcsDiff keeps editor tabs without the modal interface", async () => {
-  useProject.setState({ settings: null });
+  useProject.setState({ settings: { vcs: { commit: { nonModal: true } } } as Settings });
   await openVcsDiff({ path: "/repo/b.ts", left: { type: "rev", rev: "HEAD" }, right: { type: "worktree" } });
   expect(diffWindow).not.toHaveBeenCalled();
   expect(opened).toHaveBeenCalled();
@@ -277,7 +278,7 @@ it("Compare with Local opens selected files as a chain in the front window under
 });
 
 it("Compare with Local opens the chain in the preview tab without the modal interface (#11358)", async () => {
-  useProject.setState({ settings: null });
+  useProject.setState({ settings: { vcs: { commit: { nonModal: true } } } as Settings });
   const change: LogChange = {
     path: "b.ts",
     repo: "/repo",

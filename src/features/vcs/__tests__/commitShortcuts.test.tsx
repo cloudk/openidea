@@ -1,3 +1,4 @@
+import { useProject } from "@/platform/project";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { usePlatform } from "@/platform/platformInfo";
@@ -38,6 +39,7 @@ async function press(keys: object, runner: { canCommit: boolean; canPush: boolea
 }
 
 beforeEach(() => {
+  useProject.setState({ settings: { vcs: { commit: { nonModal: true } } } as never });
   run.mockClear();
   useVcs.setState({
     available: true,

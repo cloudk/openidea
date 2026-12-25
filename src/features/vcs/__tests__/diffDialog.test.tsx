@@ -187,7 +187,7 @@ describe("Commit dialog diff window (#1863)", () => {
 });
 
 it("opens an editor tab instead once the non-modal interface is chosen", async () => {
-  useProject.setState({ settings: null });
+  useProject.setState({ settings: { vcs: { commit: { nonModal: true } } } as Settings });
   useVcs.setState({ available: true, root: "/p", repo: "/p", roots: ["/p"], status: [modified("/p/a.ts")] });
   render(<ChangesTree mode="dialog" />);
   activateFile("a.ts");

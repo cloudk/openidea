@@ -26,6 +26,7 @@
     "**/*.toml",
     "fixtures",
     "vendor",
+    "crates/ide-host/src/plugins/bundled/*/",
     "plugins/*/web",
     "crates/**/tests/fixtures"
   ],

@@ -1,0 +1,20 @@
+id = "wildcatdownstairs.minimap"
+name = "Minimap"
+version = "0.1.5"
+description = "A code minimap beside the editor: syntax colours, a draggable visible-area frame, click to jump. / 编辑器旁的代码缩略图：按语法配色，可拖动的可见区框，点击跳转。"
+authors = ["wildcatDownstairs"]
+homepage = "https://github.com/wildcatDownstairs/openidea-minimap"
+license = "MIT"
+change-notes = "0.1.5 — Always show a translucent viewport overlay on the minimap (like PyCharm) so the visible code area is clear at a glance; border and stronger highlight appear on hover and drag. / 默认在缩略图上显示当前可见区的浅色遮罩层（同 PyCharm），无需悬停即可看出当前代码位置；鼠标移入时显示边框，悬停和拖动时更明显。"
+categories = ["tools"]
+icon = "icons/minimap.svg"
+icon-dark = "icons/minimap_dark.svg"
+engines.openidea = "^1.9"
+
+[capabilities]
+required = ["editor.read"]
+
+[[contributes.editorPanels]]
+id = "minimap"
+web = "web/index.html"
+width = 110

@@ -17,8 +17,7 @@ vi.mock("@/platform/ipc", async (orig) => ({ ...(await orig<object>()), isTauri:
 const openInput = vi.fn(async () => undefined);
 provideEditorService({ openInput } as never);
 /** Settings › Version Control › Commit: "Use non-modal commit interface" unticked. */
-const modal = (on: boolean) =>
-  useProject.setState({ settings: on ? ({ vcs: { commit: { nonModal: false } } } as Settings) : null });
+const modal = (on: boolean) => useProject.setState({ settings: { vcs: { commit: { nonModal: !on } } } as Settings });
 
 let unregister: () => void;
 beforeAll(() => (unregister = registerCompareActions()));
@@ -96,7 +95,7 @@ it("opens a commit's file diff in the preview tab with the non-modal interface",
 });
 
 it("opens diffs in a separate window when Open diff as editor tab is off", async () => {
-  useProject.setState({ settings: { vcs: { diffAsEditorTab: false } } as Settings });
+  useProject.setState({ settings: { vcs: { commit: { nonModal: true }, diffAsEditorTab: false } } as Settings });
   await getAction("diff.compareTexts")!.run({ arg: texts, ctx: {} });
   expect(separate).toHaveBeenCalledWith(expect.objectContaining({ path: "/p/a.ts" }), expect.any(Function));
   expect(openInput).not.toHaveBeenCalled();

@@ -266,7 +266,7 @@ describe("validateWorkflow", () => {
     expect(v.vcs.git.incomingCheckInterval).toBe(1);
     expect(v.vcs.git.largeFileMb).toBe(1);
     expect(v.vcs.issueNavigation).toEqual([{ pattern: "#(\\d+)", link: "x/$1" }]);
-    expect(v.vcs.commit.nonModal).toBe(true);
+    expect(v.vcs.commit.nonModal).toBe(false);
     expect(v.vcs.confirmation.onPatchCreated).toBe("ask");
     expect(v.vcs.shelf.removeApplied).toBe(false);
     expect(v.console.bufferKb).toBe(1_048_576);

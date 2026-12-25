@@ -31,7 +31,9 @@ const pick = (label: string) => {
 beforeEach(() => {
   vi.useFakeTimers();
   useThemeOverride.setState({ theme: null });
-  useProject.setState({ settings: structuredClone(DEFAULT_SETTINGS), project: null });
+  const settings = structuredClone(DEFAULT_SETTINGS);
+  settings.appearance.theme = "light";
+  useProject.setState({ settings, project: null });
   applyThemeAttributes(currentThemeId());
   openSettings("appearance");
 });

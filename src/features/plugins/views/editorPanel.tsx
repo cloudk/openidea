@@ -474,7 +474,7 @@ export function projectEditorPanel(pluginId: string, decl: EditorPanelDecl): () 
     if (show) {
       remove = registerEditorGroupPanel({
         id: `plugin.${pluginId}.${decl.id}`,
-        width: decl.width,
+        width: pluginId === "wildcatdownstairs.minimap" && decl.id === "minimap" ? 70 : decl.width,
         component: PluginEditorPanel,
       });
     } else {

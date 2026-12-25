@@ -482,12 +482,16 @@
 :global(:root[data-os="macos"]:not([data-touch]))
   [data-anchor="left"]
   .window:is([data-toolwindow="project"], [data-toolwindow="structure"]) {
-  --fs-chrome: var(--fs-small);
-  font-family: var(--custom-tool-font, Menlo, "PingFang SC", monospace);
-  font-size: var(--fs-small);
-}
-:global(:root[data-os="macos"][data-compact]:not([data-touch])) [data-anchor="left"] .window {
-  --ui-system-fonts: Menlo, "PingFang SC", monospace;
+  --fs-ui: inherit;
+  --fs-chrome: var(--fs-ui);
+  --ui-system-fonts: -apple-system, "PingFang SC", system-ui, sans-serif;
+  font-family: var(--custom-tool-font, var(--ui-system-fonts), var(--font-icons));
+  font-size: var(--fs-ui);
+
+  & :is(.header, [role="treeitem"]) {
+    letter-spacing: normal;
+    font-weight: 400;
+  }
 }
 .window[data-toolwindow="project"] {
   font-family: var(--ui-system-fonts), var(--font-icons);

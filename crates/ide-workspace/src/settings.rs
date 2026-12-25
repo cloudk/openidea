@@ -1854,7 +1854,7 @@ mod tests {
         assert_eq!(s.keymap, "vscode");
         assert_eq!(s.editor.font_size, 15.0);
         assert_eq!(s.editor.tab_size, 8);
-        assert_eq!(s.editor.font_family, "JetBrains Mono");
+        assert_eq!(s.editor.font_family, "Menlo");
 
         // Invalid project layer: ignored, global still applies.
         std::fs::write(proj.join(".openidea/settings.toml"), "[editor]\ntabSize = \"wide\"\n").unwrap();
@@ -1862,7 +1862,7 @@ mod tests {
         assert_eq!(store.effective().editor.tab_size, 2);
         // Broken TOML in the global layer: defaults.
         std::fs::write(cfg.join("settings.toml"), "[editor\n").unwrap();
-        assert_eq!(store.reload().editor.font_size, 13.0);
+        assert_eq!(store.reload().editor.font_size, 14.0);
 
         let global_only = SettingsStore::load(&cfg, None);
         assert_eq!(
@@ -2150,7 +2150,7 @@ mod tests {
         assert_eq!(
             commit,
             json!({
-                "nonModal": true,
+                "nonModal": false,
                 "clearInitialMessage": false,
                 "analyzeCode": true,
                 "postponeSlowChecks": true,
@@ -2211,7 +2211,7 @@ mod tests {
         let store = SettingsStore::load(&fresh, None);
         let s = store.set(SettingsScope::Global, "vcs.commit.doubleClickOpensDiff", json!(true)).unwrap();
         assert_eq!(s.vcs.commit.double_click_opens_diff, Some(true));
-        assert!(s.vcs.commit.non_modal);
+        assert!(!s.vcs.commit.non_modal);
         assert_eq!(
             std::fs::read_to_string(fresh.join("settings.toml")).unwrap(),
             "[vcs.commit]\ndoubleClickOpensDiff = true\n"

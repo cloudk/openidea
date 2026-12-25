@@ -199,6 +199,7 @@ pub fn create_host(app: &AppHandle, data_dir: &Path, project_host: &Arc<ide_host
     let weak = Arc::downgrade(project_host);
     let host = ide_host::plugins::construct(ide_host::plugins::PluginHostConfig {
         plugins_dir: data_dir.join("plugins"),
+        install_bundled: true,
         sink: Arc::new(sink),
         workspace: Some(Arc::new(HostWorkspace(Arc::downgrade(project_host)))),
         secret_store: {

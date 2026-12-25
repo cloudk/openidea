@@ -76,7 +76,7 @@ function registerWindowAction() {
 }
 
 function setSettings(vcs?: Partial<{ diffAsEditorTab: boolean; commit: { nonModal?: boolean } }>) {
-  useProject.setState({ settings: vcs ? ({ vcs } as Settings) : null });
+  useProject.setState({ settings: { vcs: { commit: { nonModal: true }, ...vcs } } as Settings });
 }
 
 beforeEach(() => {

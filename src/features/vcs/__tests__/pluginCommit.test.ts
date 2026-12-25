@@ -114,7 +114,7 @@ describe("the commit plugins see", () => {
     const roots = ["/w/a", "/w/b"];
     const status = roots.map((root) => ({ ...files[0]!, path: root + "/a.ts", staged: "modified" as const }));
     useVcs.setState({ root: "/w", repo: roots[1], roots, status });
-    useProject.setState({ settings: { vcs: { git: { stagingArea: true } } } as never });
+    useProject.setState({ settings: { vcs: { commit: { nonModal: true }, git: { stagingArea: true } } } as never });
     useCommit.setState({ excludedStagedRepos: new Set([roots[1]!]) });
     const service = maybeCommitService()!;
     const checks = vi.fn(async () => []);
@@ -144,7 +144,7 @@ describe("the commit plugins see", () => {
     const [a, b] = ["/w/a", "/w/b"] as const;
     const status = [a, b].map((root) => ({ ...files[0]!, path: root + "/a.ts", staged: "modified" as const }));
     useVcs.setState({ root: "/w", repo: b, roots: [a, b], status });
-    useProject.setState({ settings: { vcs: { git: { stagingArea: true } } } as never });
+    useProject.setState({ settings: { vcs: { commit: { nonModal: true }, git: { stagingArea: true } } } as never });
     useCommit.setState({ excludedStagedRepos: new Set([b]) });
     const editor = vi.spyOn(await import("@/workbench/contributions"), "maybeEditorService").mockReturnValueOnce({
       saveAll: async () => useVcs.setState({ status: [{ ...status[0]!, staged: null }, status[1]!] }),

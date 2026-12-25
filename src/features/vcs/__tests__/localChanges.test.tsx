@@ -35,8 +35,7 @@ const openInput = vi.fn(async () => undefined);
 const openFile = vi.fn(async () => undefined);
 provideEditorService({ openInput, openFile } as never);
 /** Settings › Version Control › Commit: "Use non-modal commit interface" unticked. */
-const modal = (on: boolean) =>
-  useProject.setState({ settings: on ? ({ vcs: { commit: { nonModal: false } } } as Settings) : null });
+const modal = (on: boolean) => useProject.setState({ settings: { vcs: { commit: { nonModal: !on } } } as Settings });
 /** Commit settings with an explicit Show on Double-Click choice (`null` follows the interface). */
 const commitSettings = (commit: Record<string, unknown>) =>
   useProject.setState({ settings: { vcs: { commit } } as Settings });

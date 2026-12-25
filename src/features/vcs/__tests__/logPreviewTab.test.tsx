@@ -58,9 +58,10 @@ const activeInput = vi.fn(() => shownInput);
 provideEditorService({ activeInput, openInput } as never);
 
 const diffAsEditorTab = (on: boolean) =>
-  useProject.setState({ settings: { vcs: { diffAsEditorTab: on } } as Settings });
+  useProject.setState({ settings: { vcs: { commit: { nonModal: true }, diffAsEditorTab: on } } as Settings });
 
 beforeEach(() => {
+  diffAsEditorTab(true);
   useVcs.setState({ root: "/repo", repo: "/repo", roots: ["/repo"], kinds: {}, available: true, branchesLoaded: true });
   useGitLog.setState({ commits: [commit], selected: commit.id, selection: [commit.id], filters: emptyFilters() });
   useLogOptions.setState({ ...DEFAULT_LOG_OPTIONS });

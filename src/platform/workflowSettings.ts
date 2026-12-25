@@ -380,7 +380,7 @@ export const DEFAULT_WORKFLOW: WorkflowSettings = {
       cliStatus: false,
     },
     commit: {
-      nonModal: true,
+      nonModal: false,
       includeChangesByDefault: true,
       commitAllWhenNothingStaged: true,
       clearInitialMessage: false,

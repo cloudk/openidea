@@ -1,3 +1,4 @@
+import { useProject } from "@/platform/project";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { FileStatus } from "@/bindings";
@@ -23,6 +24,7 @@ afterEach(() => {
 describe("Commit tool window badge", () => {
   // #9582: after a commit that takes every change the badge goes away, and the next edit counts 1.
   it("counts the changes, clears after a commit and counts the next edit", () => {
+    useProject.setState({ settings: { vcs: { commit: { nonModal: true } } } as never });
     const dispose = trackCommitWindow();
     try {
       act(() =>

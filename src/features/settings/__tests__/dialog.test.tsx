@@ -423,7 +423,7 @@ describe("Settings dialog", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(settingsSet).not.toHaveBeenCalled();
     expect(useSettingsDialog.getState().open).toBe(false);
-    expect(useProject.getState().settings?.editor?.fontFamily).toBe("JetBrains Mono");
+    expect(useProject.getState().settings?.editor?.fontFamily).toBe("Menlo");
   });
 
   it("keeps global and project font edits separate when switching scope", async () => {
@@ -812,7 +812,7 @@ describe("Settings dialog", () => {
       }),
     );
     const dialog = await openDialog("appearance");
-    expect(within(dialog).getByRole("button", { name: "Theme" })).toHaveTextContent("Islands Light");
+    expect(within(dialog).getByRole("button", { name: "Theme" })).toHaveTextContent("atom-one-dark");
     expect(within(dialog).getByLabelText("UI font size")).toHaveValue("13");
   });
 

@@ -44,6 +44,7 @@ impl Default for PluginHostTiming {
 /// host driving the language/run/java-agent hooks.
 pub struct PluginHostConfig {
     pub plugins_dir: PathBuf,
+    pub install_bundled: bool,
     pub sink: Arc<dyn PluginEventSink>,
     /// Set by the adapter to `HostWorkspace` (the trait impl over [`crate::Host`]).
     pub workspace: Option<Arc<dyn PluginWorkspace>>,
@@ -70,6 +71,7 @@ impl PluginHostConfig {
     fn with_defaults(plugins_dir: PathBuf, sink: Arc<dyn PluginEventSink>) -> Self {
         Self {
             plugins_dir,
+            install_bundled: false,
             sink,
             workspace: None,
             secret_store: None,
@@ -89,6 +91,7 @@ impl PluginHostConfig {
 pub fn construct(config: PluginHostConfig) -> IdeResult<Arc<PluginHost>> {
     let PluginHostConfig {
         plugins_dir,
+        install_bundled,
         sink,
         workspace,
         secret_store,
@@ -130,6 +133,9 @@ pub fn construct(config: PluginHostConfig) -> IdeResult<Arc<PluginHost>> {
     let PluginHostTiming { startup_delay, event_flush, supervision_every, market_refresh } = timing;
     std::thread::Builder::new().name("plugin-load".into()).spawn(move || {
         let Some(host) = loader.upgrade() else { return };
+        if install_bundled {
+            super::bundled::install_defaults(&host);
+        }
         host.load_all();
         drop(host);
         std::thread::sleep(startup_delay);

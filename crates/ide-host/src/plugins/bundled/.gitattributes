@@ -1,0 +1,3 @@
+# Preserve the signed packages byte-for-byte across platforms.
+myrrr.atom-one-themes/** -text
+wildcatdownstairs.minimap/** -text
