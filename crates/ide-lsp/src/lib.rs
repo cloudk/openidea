@@ -77,6 +77,7 @@ pub use inspect::{CheckedServer, DocumentCheck, FileInspection, InspectHost, Ins
 pub use java_build_coordinator::JavaBuildCoordinator;
 pub use jdtls::exception_breakpoints::JdtExceptionBreakpoints;
 pub use jdtls::jvm_inspect::JdtJvmInspector;
+pub use jdtls::redefine::JdtClassRedefiner;
 pub use jdtls::stream_trace::JdtStreamTracer;
 pub use kotlin_lsp::{ANDROID_SOURCE_SET, KotlinDebugServer, KotlinDebugUnavailable};
 pub use launch::{LaunchError, Launcher, ProcessLauncher};
@@ -122,8 +123,9 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
 const ON_TYPE_FORMAT_TIMEOUT: Duration = Duration::from_secs(3);
 const COMPLETION_TIMEOUT: Duration = Duration::from_secs(5);
 const LONG_TIMEOUT: Duration = Duration::from_secs(30);
-/// An explicit Find Usages in Java (#7376): searching a large workspace's sources takes jdtls
-/// longer than other requests, and the user cancels it from the Find tool window instead.
+/// Explicit project-wide Find/Show Usages (#7376): a large workspace (e.g. jdtls or Roslyn's
+/// first solution compilation) can take longer than `LONG_TIMEOUT`, and the user cancels it from
+/// the Find tool window or popup instead.
 const USAGES_TIMEOUT: Duration = Duration::from_secs(300);
 /// Finding out which usages write the symbol: the usages are shown already, so it has to be short.
 const ACCESS_TIMEOUT: Duration = Duration::from_secs(5);
@@ -1918,6 +1920,8 @@ impl LspManager {
             watchers: Default::default(),
             documents: Default::default(),
             opened_projects: Default::default(),
+            workspace_projects: Default::default(),
+            roslyn_projects_loaded: Default::default(),
         };
         if !server.set_initializing(run.clone()) {
             Self::kill_peer(&server, &peer).await;
@@ -1938,11 +1942,14 @@ impl LspManager {
         }
         if server.name == roslyn::NAME {
             let root = server.root.clone();
-            let (projects, unresolved) =
+            let startup =
                 tokio::task::spawn_blocking(move || roslyn::startup_projects(&root)).await.unwrap_or_default();
-            run.opened_projects.lock().extend(unresolved);
-            if !projects.is_empty() {
-                let projects: Vec<_> = projects.iter().map(|p| uri::path_to_uri_string(p)).collect();
+            run.opened_projects.lock().extend(startup.unresolved);
+            if startup.has_workspace_projects {
+                run.workspace_projects.store(true, Ordering::Release);
+            }
+            if !startup.outside.is_empty() {
+                let projects: Vec<_> = startup.outside.iter().map(|p| uri::path_to_uri_string(p)).collect();
                 if let Err(e) = peer.notify("project/open", json!({ "projects": projects })) {
                     tracing::debug!("{}: project/open: {e}", server.name);
                 }
@@ -3863,11 +3870,17 @@ impl LspManager {
                 }
             }
         }
+        if project_wide && targets.iter().all(|t| t.server.roslyn_loading_workspace(&t.run)) {
+            return Err(IdeError::unavailable("C# workspace is still loading"));
+        }
         let single = targets.len() == 1;
         let java = project_wide && snap.language.as_str() == "java";
         let requests = targets.iter().map(|t| {
             let (snap, cancel) = (&snap, &cancel);
             async move {
+                if t.server.roslyn_loading_workspace(&t.run) {
+                    return (t, Ok(scope::Widened::only(Vec::new(), true, &t.server)));
+                }
                 // The Angular server searches the file's own project only: more open
                 // files don't widen it.
                 let angular = t.server.name == angular::SERVER;
@@ -3875,8 +3888,13 @@ impl LspManager {
                 let query = || async move {
                     let mut params = snap.pos_params(t, pos);
                     params["context"] = json!({ "includeDeclaration": include_declaration });
+                    let timeout = if project_wide && (java || t.server.name == roslyn::NAME) {
+                        USAGES_TIMEOUT
+                    } else {
+                        LONG_TIMEOUT
+                    };
                     let locs: Option<Vec<lsp::Location>> =
-                        self.call(t, "textDocument/references", params, Some(cancel), LONG_TIMEOUT).await?;
+                        self.call(t, "textDocument/references", params, Some(cancel), timeout).await?;
                     let conv = self.conv(t.enc());
                     Ok(locs.unwrap_or_default().iter().filter_map(|l| conv.location(l)).collect::<Vec<Location>>())
                 };
@@ -4971,8 +4989,7 @@ impl LspManager {
         moves: &[(PathBuf, PathBuf)],
         cancel: CancellationToken,
     ) -> IdeResult<FileRenameEdits> {
-        let moves: Vec<(PathBuf, PathBuf, bool)> =
-            moves.iter().map(|(f, t)| (f.clone(), t.clone(), f.is_dir())).collect();
+        let moves = with_kind(moves);
         let servers = self.servers_for_paths(&moves.iter().map(|(f, _, d)| (f.clone(), *d)).collect::<Vec<_>>());
         for s in &servers {
             self.ensure_started(s);
@@ -4980,21 +4997,118 @@ impl LspManager {
         let ready = join_all(servers.iter().map(|s| s.wait_ready(FILE_OP_START_WAIT))).await;
         let targets: Vec<Target> =
             servers.iter().zip(ready).filter_map(|(s, run)| Some(Target::new(s.clone(), run?))).collect();
+        self.file_rename_edits(targets, &moves, LONG_TIMEOUT, cancel).await
+    }
+
+    /// Whether a running Java server serves one of `paths`.
+    pub fn has_java_server(&self, paths: &[PathBuf]) -> bool {
+        !self.java_targets(paths.iter()).is_empty()
+    }
+
+    fn java_targets<'a>(&self, paths: impl Iterator<Item = &'a PathBuf>) -> Vec<Target> {
+        let java = LanguageId::new("java");
+        let mut targets: Vec<Target> = Vec::new();
+        for s in paths.flat_map(|path| self.servers_for(&java, path)) {
+            if !targets.iter().any(|t| t.server.id == s.id)
+                && let Some(run) = s.running()
+            {
+                targets.push(Target::new(s, run));
+            }
+        }
+        targets
+    }
+
+    /// The edits [`Self::will_rename_files`] would make for Java files and folders that are copied
+    /// instead (`copies`: from → to, before the copy). A copy doesn't wait for a server to start:
+    /// only the running ones are asked.
+    ///
+    /// `texts` is what the copy of each Java file will have. Edits are positions in the text the
+    /// server has, and a server may read a file on disk differently, so each file is open there with
+    /// that very text for the request. Fails when an editor has it open with another one.
+    pub async fn java_copy_edits(
+        &self,
+        copies: &[(PathBuf, PathBuf)],
+        texts: &[(PathBuf, String)],
+    ) -> IdeResult<FileRenameEdits> {
+        let java = LanguageId::new("java");
+        let targets = self.java_targets(copies.iter().map(|(from, _)| from));
+        let unsure = |path: &Path| {
+            IdeError::invalid(format!(
+                "{} has unsaved changes or is open in another way than as this Java file",
+                path.display()
+            ))
+        };
+        // Before `file_rename_edits` opens a sample file with the text on disk.
+        let mut held = Vec::new();
+        for t in &targets {
+            if !t.caps().open_close {
+                return Err(IdeError::invalid(format!("{} doesn't take the text of files", t.server.name)));
+            }
+            let mut opened = scope::TransientFiles::empty(self, t);
+            let mut versions = Vec::with_capacity(texts.len());
+            for (path, text) in texts {
+                let version = self.served_version(t, path, text).ok_or_else(|| unsure(path))?;
+                if version.is_none() && !opened.hold_alone(path, &java, text) {
+                    return Err(unsure(path));
+                }
+                versions.push(version);
+            }
+            held.push((opened, versions));
+        }
+        let edits = self
+            .file_rename_edits(targets.clone(), &with_kind(copies), DEFAULT_TIMEOUT, CancellationToken::new())
+            .await?;
+        for (t, (_, versions)) in targets.iter().zip(&held) {
+            for ((path, text), version) in texts.iter().zip(versions) {
+                // An editor may have opened, changed or closed the file meanwhile.
+                let taken = version.is_none() && !t.server.suppresses_diagnostics(path);
+                if taken || self.served_version(t, path, text).as_ref() != Some(version) {
+                    return Err(IdeError::invalid(format!("{} was changed meanwhile", path.display())));
+                }
+            }
+        }
+        Ok(edits)
+    }
+
+    /// The document and version at which an editor has `path` open on `t` with exactly `text`,
+    /// `Some(None)` when no editor has it open. `None`: open with another text, on another server
+    /// or through a link, or `t` was restarted.
+    fn served_version(&self, t: &Target, path: &Path, text: &str) -> Option<Option<(DocId, i32)>> {
+        t.server.running().filter(|run| run.generation == t.run.generation)?;
+        let docs = self.docs.lock();
+        let mut version = None;
+        for (id, d) in docs.iter().filter(|(_, d)| d.path == path || d.canonical == path) {
+            let served = d.servers.iter().any(|a| a.server.id == t.server.id && a.opened_gen == Some(t.run.generation));
+            if d.path != path || !served || d.text.as_str() != text {
+                return None;
+            }
+            version = Some((*id, d.version));
+        }
+        Some(version)
+    }
+
+    async fn file_rename_edits(
+        &self,
+        targets: Vec<Target>,
+        moves: &[(PathBuf, PathBuf, bool)],
+        timeout: Duration,
+        cancel: CancellationToken,
+    ) -> IdeResult<FileRenameEdits> {
         let mut out = FileRenameEdits::default();
         let mut svelte = WorkspaceEdit::default();
         for t in targets {
-            let Some(params) = Self::file_op_params(&t, "willRename", &moves) else {
+            let Some(params) = Self::file_op_params(&t, "willRename", moves) else {
                 if t.server.config.tsserver_project && t.caps().commands().iter().any(|c| c == ts_file_moves::COMMAND) {
                     out.servers.push(t.server.name.clone());
-                    let opened = self.open_for_file_op(&t, &moves);
-                    for (from, to, _) in &moves {
+                    let opened = self.open_for_file_op(&t, moves);
+                    for (from, to, _) in moves {
                         let r: IdeResult<Value> = self
                             .call(
                                 &t,
                                 "workspace/executeCommand",
                                 ts_file_moves::request(from, to),
                                 Some(&cancel),
-                                LONG_TIMEOUT,
+                                timeout,
                             )
                             .await;
                         match r {
@@ -5006,8 +5120,8 @@ impl LspManager {
                     drop(opened);
                 } else if t.server.name == svelte_file_moves::SERVER {
                     out.servers.push(t.server.name.clone());
-                    let opened = self.open_for_file_op(&t, &moves);
-                    for (from, to, _) in &moves {
+                    let opened = self.open_for_file_op(&t, moves);
+                    for (from, to, _) in moves {
                         if cancel.is_cancelled() {
                             return Err(IdeError::cancelled());
                         }
@@ -5017,7 +5131,7 @@ impl LspManager {
                                 svelte_file_moves::METHOD,
                                 svelte_file_moves::request(from, to),
                                 Some(&cancel),
-                                LONG_TIMEOUT,
+                                timeout,
                             )
                             .await;
                         // VS Code asks after the move; here the edits join the move's preview and
@@ -5026,13 +5140,7 @@ impl LspManager {
                         // there. Asking for the way back restores its project, whether the move is
                         // made or not; the documents it dropped are sent again.
                         let back: IdeResult<Value> = self
-                            .call(
-                                &t,
-                                svelte_file_moves::METHOD,
-                                svelte_file_moves::request(to, from),
-                                None,
-                                LONG_TIMEOUT,
-                            )
+                            .call(&t, svelte_file_moves::METHOD, svelte_file_moves::request(to, from), None, timeout)
                             .await;
                         if let Err(e) = back {
                             tracing::debug!("{}: {}: {e:?}", t.server.name, svelte_file_moves::METHOD);
@@ -5052,9 +5160,26 @@ impl LspManager {
                 continue;
             };
             out.servers.push(t.server.name.clone());
-            let opened = self.open_for_file_op(&t, &moves);
-            let r: IdeResult<Option<lsp::WorkspaceEdit>> =
-                self.call(&t, "workspace/willRenameFiles", params, Some(&cancel), LONG_TIMEOUT).await;
+            let opened = self.open_for_file_op(&t, moves);
+            let start = std::time::Instant::now();
+            let mut attempt = 0;
+            // A server still taking in a file change withdraws the answer (`ContentModified`).
+            let r: IdeResult<Option<lsp::WorkspaceEdit>> = loop {
+                let left = timeout.saturating_sub(start.elapsed());
+                match self.call(&t, "workspace/willRenameFiles", params.clone(), Some(&cancel), left).await {
+                    Err(e) if e.kind == ErrorKind::Cancelled && !cancel.is_cancelled() => {
+                        attempt += 1;
+                        if attempt >= RENAME_ATTEMPTS || start.elapsed() + RENAME_RETRY_DELAY >= timeout {
+                            break Err(IdeError::invalid(format!(
+                                "{} was still analysing a change and withdrew its answer",
+                                t.server.name
+                            )));
+                        }
+                        tokio::time::sleep(RENAME_RETRY_DELAY).await;
+                    }
+                    r => break r,
+                }
+            };
             drop(opened);
             match r {
                 Ok(Some(edit)) => out.edit.files.extend(convert::workspace_edit(&self.conv(t.enc()), edit).files),
@@ -5064,7 +5189,7 @@ impl LspManager {
             }
         }
         // After the others: what they already update is left out.
-        svelte_file_moves::merge(&mut out.edit, svelte, &moves);
+        svelte_file_moves::merge(&mut out.edit, svelte, moves);
         Ok(out)
     }
 
@@ -5278,6 +5403,9 @@ impl LspManager {
                     if let Err(e) = run.peer.notify("project/open", json!({ "projects": uris })) {
                         tracing::debug!("{}: project/open: {e}", s.name);
                     } else {
+                        if new.iter().any(|p| roslyn::is_roslyn_project(p)) {
+                            run.workspace_projects.store(true, Ordering::Release);
+                        }
                         opened.extend(new);
                         changes.extend(stale.iter().map(|p| (p, Change::Changed)));
                     }
@@ -5542,21 +5670,24 @@ impl LspManager {
     pub async fn inlay_hints(&self, doc: DocId, range: Range) -> IdeResult<Vec<InlayHint>> {
         let (snap, targets) = self.doc_targets(doc, "inlay hints", |c| c.has("inlayHintProvider")).await?;
         let angular = angular::serves_inlay_hints(snap.language.as_str(), snap.text.as_str());
-        let requests = targets.iter().filter(|t| angular || t.server.name != angular::SERVER).map(|t| {
-            let params = json!({ "textDocument": snap.ident(), "range": snap.range(t, range) });
-            async move {
-                (
-                    t,
-                    self.call_retrying::<_, Option<Vec<lsp::InlayHint>>>(
+        let requests = targets
+            .iter()
+            .filter(|t| (angular || t.server.name != angular::SERVER) && !t.server.roslyn_loading_workspace(&t.run))
+            .map(|t| {
+                let params = json!({ "textDocument": snap.ident(), "range": snap.range(t, range) });
+                async move {
+                    (
                         t,
-                        "textDocument/inlayHint",
-                        params,
-                        DEFAULT_TIMEOUT,
+                        self.call_retrying::<_, Option<Vec<lsp::InlayHint>>>(
+                            t,
+                            "textDocument/inlayHint",
+                            params,
+                            DEFAULT_TIMEOUT,
+                        )
+                        .await,
                     )
-                    .await,
-                )
-            }
-        });
+                }
+            });
         let mut out = Outcome::new();
         for (t, r) in join_all(requests).await {
             match r {
@@ -5589,11 +5720,14 @@ impl LspManager {
 
     pub async fn semantic_tokens(&self, doc: DocId) -> IdeResult<Option<SemanticTokens>> {
         let snap = self.snapshot(doc)?;
-        let targets = self
+        let targets: Vec<_> = self
             .doc_ready_targets(&snap, &snap.servers, |c| {
                 (c.semantic_tokens_full() || c.semantic_tokens_range()) && c.semantic_legend.is_some()
             })
-            .await;
+            .await
+            .into_iter()
+            .filter(|t| !t.server.roslyn_loading_workspace(&t.run))
+            .collect();
         let Some(t) = targets.iter().find(|t| t.caps().semantic_tokens_full()).or(targets.first()) else {
             return Ok(None);
         };
@@ -5633,9 +5767,12 @@ impl LspManager {
         cancel: CancellationToken,
     ) -> IdeResult<Option<SemanticTokens>> {
         let snap = self.snapshot(doc)?;
-        let targets = self
+        let targets: Vec<_> = self
             .doc_ready_targets(&snap, &snap.servers, |c| c.semantic_tokens_range() && c.semantic_legend.is_some())
-            .await;
+            .await
+            .into_iter()
+            .filter(|t| !t.server.roslyn_loading_workspace(&t.run))
+            .collect();
         let Some(t) = targets.first() else { return Ok(None) };
         let params = json!({ "textDocument": snap.ident(), "range": snap.range(t, range) });
         let r: Option<Value> =
@@ -5720,7 +5857,7 @@ impl LspManager {
     /// counts are left out; its reference counts always are, as Code Vision counts usages itself.
     pub async fn code_lens(&self, doc: DocId, implementations: bool) -> IdeResult<Vec<CodeLens>> {
         let (snap, targets) = self.doc_targets(doc, "code lens", |c| c.has("codeLensProvider")).await?;
-        let requests = targets.iter().map(|t| {
+        let requests = targets.iter().filter(|t| !t.server.roslyn_loading_workspace(&t.run)).map(|t| {
             let params = json!({ "textDocument": snap.ident() });
             async move {
                 let lenses = self
@@ -5985,28 +6122,15 @@ impl LspManager {
         Ok(CallHierarchy { root, items: out, incomplete })
     }
 
-    /// The type at `pos` as the server's type hierarchy names it (with its `detail`, the
-    /// package for Java); `None` when there is no type there.
-    pub async fn prepare_type_hierarchy(&self, doc: DocId, pos: Pos) -> IdeResult<Option<HierarchyItem>> {
-        let (snap, targets) = self.doc_targets(doc, "type hierarchy", |c| c.has("typeHierarchyProvider")).await?;
-        let t = &targets[0];
-        let items: Option<Vec<serde_json::Value>> =
-            self.call(t, "textDocument/prepareTypeHierarchy", snap.pos_params(t, pos), None, DEFAULT_TIMEOUT).await?;
-        let conv = self.conv(t.enc());
-        Ok(items
-            .unwrap_or_default()
-            .iter()
-            .filter_map(convert::type_item_from_json)
-            .find_map(|i| convert::type_item(&conv, &i)))
-    }
-
+    /// `rooted`: also resolves the type it is for, which can take another request.
     pub async fn type_hierarchy(
         &self,
         doc: DocId,
         pos: Pos,
         direction: HierarchyDirection,
+        rooted: bool,
         cancel: CancellationToken,
-    ) -> IdeResult<Vec<HierarchyItem>> {
+    ) -> IdeResult<TypeHierarchy> {
         let (snap, targets) = self.doc_targets(doc, "type hierarchy", |c| c.has("typeHierarchyProvider")).await?;
         let t = &targets[0];
         let cancel = Some(&cancel);
@@ -6015,6 +6139,27 @@ impl LspManager {
         let items: Option<Vec<serde_json::Value>> =
             self.call(t, "textDocument/prepareTypeHierarchy", snap.pos_params(t, pos), cancel, DEFAULT_TIMEOUT).await?;
         let items = items.filter(|i| !i.is_empty()).ok_or_else(no_hierarchy_target)?;
+        // Several candidates share the list: none of them is the type it is for.
+        let mut root = match items.as_slice() {
+            [item] if rooted => {
+                convert::type_item_from_json(item).and_then(|i| convert::type_item(&self.conv(t.enc()), &i))
+            }
+            _ => None,
+        };
+        if let Some(root) = &mut root {
+            // On a constructor or method, jdtls names the type but gives the member's place.
+            if items[0]["data"]["method"].is_string() {
+                let params = json!({ "textDocument": { "uri": items[0]["uri"] } });
+                let symbols: Option<lsp::DocumentSymbolResponse> =
+                    self.call(t, "textDocument/documentSymbol", params, cancel, DEFAULT_TIMEOUT).await.ok().flatten();
+                let outline = symbols.map(|r| convert::document_symbols(&self.conv(t.enc()), &root.path, r));
+                if let Some(ty) = declaring(&outline.unwrap_or_default(), root.selection_range.start) {
+                    root.range = ty.range;
+                    root.selection_range = ty.selection_range;
+                }
+            }
+            self.use_open_jdt_source(&snap, &mut root.path, &mut root.uri);
+        }
         let method = match direction {
             HierarchyDirection::Incoming => "typeHierarchy/supertypes",
             HierarchyDirection::Outgoing => "typeHierarchy/subtypes",
@@ -6032,8 +6177,8 @@ impl LspManager {
                     .filter_map(|i| convert::type_item(&conv, &i)),
             );
         }
-        self.note_virtual(&t.server, out.iter().map(|i| i.uri.as_deref()));
-        Ok(out)
+        self.note_virtual(&t.server, out.iter().chain(&root).map(|i| i.uri.as_deref()));
+        Ok(TypeHierarchy { root, items: out })
     }
 
     // ---- virtual documents ----
@@ -7159,6 +7304,11 @@ impl Drop for LspManager {
     }
 }
 
+/// `moves` with whether each is a folder.
+fn with_kind(moves: &[(PathBuf, PathBuf)]) -> Vec<(PathBuf, PathBuf, bool)> {
+    moves.iter().map(|(from, to)| (from.clone(), to.clone(), from.is_dir())).collect()
+}
+
 /// Up to `limit` files below `dir` (hidden folders, `node_modules` and `target` skipped).
 fn sample_files(dir: &Path, limit: usize) -> Vec<PathBuf> {
     let mut out = Vec::new();
@@ -7190,6 +7340,17 @@ fn sample_files(dir: &Path, limit: usize) -> Vec<PathBuf> {
 /// unused imports while the file has errors).
 fn source_actions_only(only: &[String]) -> bool {
     !only.is_empty() && only.iter().all(|k| k == "source" || k.starts_with("source."))
+}
+
+/// The symbol declaring the member named at `member`.
+fn declaring(outline: &[OutlineItem], member: Pos) -> Option<&OutlineItem> {
+    outline.iter().find_map(|i| {
+        if i.children.iter().any(|c| c.selection_range.start == member) {
+            Some(i)
+        } else {
+            declaring(&i.children, member)
+        }
+    })
 }
 
 /// Preparing a call / type hierarchy found no symbol at the position: the UI
@@ -7435,6 +7596,8 @@ mod jdt_origin_tests {
             watchers: Default::default(),
             documents: Default::default(),
             opened_projects: Default::default(),
+            workspace_projects: Default::default(),
+            roslyn_projects_loaded: Default::default(),
         };
         assert!(server.mark_ready(generation, run.clone()));
         Target::new(server, run)
@@ -7645,6 +7808,8 @@ mod stale_generation_state_tests {
             watchers: Default::default(),
             documents: Default::default(),
             opened_projects: Default::default(),
+            workspace_projects: Default::default(),
+            roslyn_projects_loaded: Default::default(),
         };
         assert!(server.mark_ready(generation, run));
         generation
