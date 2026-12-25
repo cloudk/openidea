@@ -13,12 +13,12 @@ afterEach(() => {
 });
 
 describe("compact mode density", () => {
-  it("takes 2px off row heights and 4px off chrome icons, like IDEA's compact theme keys", () => {
+  it("shrinks rows and keeps desktop toolbar and stripe icons at 16px in both modes", () => {
     expect(compactRowHeight(24, false)).toBe(24);
     expect(compactRowHeight(24, true)).toBe(22);
     expect(compactRowHeight(26, true)).toBe(24);
     const rows = renderHook(() => [useRowHeight(), useRowHeight(26), useChromeIconSize()]);
-    expect(rows.result.current).toEqual([24, 26, 20]);
+    expect(rows.result.current).toEqual([24, 26, 16]);
     act(() => setCompactMode(true));
     expect(rows.result.current).toEqual([22, 24, 16]);
   });

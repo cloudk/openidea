@@ -93,9 +93,11 @@ export function applyAppearanceOptions(
   if (a.useCustomFont) {
     const family = `${uiFontFamily(a.uiFontFamily, a.uiFontFallback)}, var(--font-icons)`;
     root.style.setProperty("--font-ui", family);
+    root.style.setProperty("--custom-tool-font", family);
     root.style.setProperty("--font-message-dialog", family);
   } else {
     root.style.removeProperty("--font-ui");
+    root.style.removeProperty("--custom-tool-font");
     root.style.removeProperty("--font-message-dialog");
   }
 

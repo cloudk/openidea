@@ -75,7 +75,7 @@
   width: 100%;
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--tree-content-gap, var(--space-1));
   /* The cell renderer's ipad (SimpleColoredComponent 1,2): text runs to 2px from the selection's end. */
   padding-right: 2px;
   /* Tree.Selection.arc 8 (a diameter). */

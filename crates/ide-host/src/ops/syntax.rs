@@ -144,6 +144,33 @@ pub async fn syntax_identifiers_in_files(
     result
 }
 
+/// One result per visible PHP file, in request order. Unreadable files keep their file icon.
+#[command(trust = always)]
+pub async fn syntax_php_types(
+    host: &Host,
+    window: &str,
+    paths: Vec<PathBuf>,
+) -> IdeResult<Vec<Option<ide_language::PhpTypeKind>>> {
+    if paths.len() > 64 {
+        return Err(IdeError::invalid("at most 64 PHP files per batch"));
+    }
+    let project = host.project(window)?;
+    let syntax = host.syntax();
+    blocking(move || {
+        let classify = |path: PathBuf| {
+            if !path.extension()?.eq_ignore_ascii_case("php")
+                || std::fs::metadata(&path).ok()?.len() > project.documents.max_code_insight_bytes()
+            {
+                return None;
+            }
+            let text = project.text_of(&path).ok()?;
+            syntax.php_type_kind(path.file_stem()?.to_str()?, &text)
+        };
+        Ok(paths.into_iter().map(classify).collect())
+    })
+    .await
+}
+
 /// A function or method of a file and its whole extent.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
 pub struct FunctionExtent {
@@ -219,6 +246,7 @@ ide_command::domain!(
     syntax_identifiers_in_files,
     syntax_locals,
     syntax_node_at,
+    syntax_php_types,
     syntax_rewrite_at,
     syntax_structural_ranges,
     syntax_support,

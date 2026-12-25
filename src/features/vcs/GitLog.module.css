@@ -61,7 +61,7 @@
 .filters,
 .detailsBar {
   flex: none;
-  height: 32px;
+  height: var(--h-panel-toolbar);
   display: flex;
   align-items: center;
   gap: var(--space-0-5);
@@ -102,7 +102,7 @@
 /* filters */
 .filters {
   height: auto;
-  min-height: 32px;
+  min-height: var(--h-panel-toolbar);
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-0-5) var(--space-1);
@@ -577,7 +577,7 @@
 }
 .detailsBar {
   height: auto;
-  min-height: 32px;
+  min-height: var(--h-panel-toolbar);
   flex-wrap: wrap;
   padding-block: var(--space-0-5);
 }

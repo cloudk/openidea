@@ -187,7 +187,7 @@ export function trackCommitWindow(): () => void {
         icon: "toolwindow-commit",
         anchor: "left",
         order: 1,
-        component: lazyComponent(() => import("./CommitView").then((m) => m.CommitToolWindow), { prefetch: true }),
+        component: lazyComponent(() => import("./CommitView").then((m) => m.CommitToolWindow)),
         headerContent: lazyComponent(() => import("./CommitView").then((m) => m.CommitTabs)),
         tabsReplaceTitle: true,
         useBadge: () => {

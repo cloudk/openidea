@@ -225,6 +225,8 @@ const ICONS = {
   "file-maven": "fileTypes/maven",
   "file-scala": "language/scala",
   "file-php": "language/php",
+  "php-abstract": "openidea/phpAbstract",
+  "php-trait": "openidea/phpTrait",
   "file-perl": "fileTypes/perl",
   "file-c": "fileTypes/c",
   "file-cpp": "fileTypes/cpp",

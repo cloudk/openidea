@@ -416,7 +416,7 @@
   overflow: hidden;
 }
 .statusCrumbs {
-  margin-block-end: var(--statusbar-crumbs-lift);
+  font-family: Menlo, "PingFang SC", var(--font-mono);
   color: var(--fg-secondary);
 }
 .crumbStrip {

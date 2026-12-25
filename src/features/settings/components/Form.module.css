@@ -7,6 +7,17 @@
 .section + .section {
   margin-top: 22px;
 }
+:global(:root[data-compact]:not([data-touch])) .section + .section {
+  margin-top: var(--space-4);
+}
+:global(:root[data-compact]:not([data-touch])) .row {
+  min-height: var(--h-field);
+  padding-block: 1px;
+}
+:global(:root[data-compact]:not([data-touch])) .stacked {
+  padding-block: var(--space-0-5);
+  row-gap: var(--space-1);
+}
 .sectionTitle {
   display: flex;
   align-items: center;

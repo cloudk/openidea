@@ -463,6 +463,32 @@
   min-height: 0;
   outline: none;
 }
+:global(:root[data-compact]:not([data-touch])) .window {
+  --fs-ui: var(--fs-chrome);
+  --font-ui: var(--custom-tool-font, var(--ui-system-fonts), var(--font-icons));
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  font-weight: 400;
+}
+:global(:root[data-os="macos"][data-compact]:not([data-touch])) .window {
+  --ui-system-fonts: -apple-system, "PingFang SC", system-ui, sans-serif;
+
+  & :is(.header, [role="treeitem"]) {
+    font-kerning: normal;
+    letter-spacing: -0.01em;
+    font-weight: 425;
+  }
+}
+:global(:root[data-os="macos"]:not([data-touch]))
+  [data-anchor="left"]
+  .window:is([data-toolwindow="project"], [data-toolwindow="structure"]) {
+  --fs-chrome: var(--fs-small);
+  font-family: var(--custom-tool-font, Menlo, "PingFang SC", monospace);
+  font-size: var(--fs-small);
+}
+:global(:root[data-os="macos"][data-compact]:not([data-touch])) [data-anchor="left"] .window {
+  --ui-system-fonts: Menlo, "PingFang SC", monospace;
+}
 .window[data-toolwindow="project"] {
   font-family: var(--ui-system-fonts), var(--font-icons);
   font-size: var(--fs-ui);

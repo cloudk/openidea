@@ -52,8 +52,14 @@ export interface LoadedMedia {
 const mediaBytesCache = new Map<string, { promise: Promise<LoadedMedia>; approxBytes: number }>();
 let cachedTotalBytes = 0;
 
-const mediaBlobCache = new Map<string, Promise<string>>();
-const activeBlobUrls = new Set<string>();
+const mediaBlobCache = new Map<string, { url: Promise<string>; users: number }>();
+let bytesExpiry: ReturnType<typeof setTimeout> | undefined;
+
+function clearMediaBytes() {
+  clearTimeout(bytesExpiry);
+  mediaBytesCache.clear();
+  cachedTotalBytes = 0;
+}
 
 export function mediaMime(path: string): string | null {
   const base = path.slice(path.lastIndexOf("/") + 1);
@@ -140,23 +146,25 @@ export async function loadMediaUncached(absPath: string): Promise<LoadedMedia> {
 }
 
 export function readMediaBytes(absPath: string): Promise<LoadedMedia> {
+  clearTimeout(bytesExpiry);
+  bytesExpiry = setTimeout(clearMediaBytes, 60_000);
   const hit = mediaBytesCache.get(absPath);
   if (hit) return hit.promise;
 
   const entry = {
     approxBytes: 0,
     promise: loadMediaUncached(absPath).then((loaded) => {
+      if (mediaBytesCache.get(absPath) !== entry) return loaded;
       entry.approxBytes = loaded.bytes.byteLength;
-      cachedTotalBytes += loaded.bytes.byteLength;
-      while (
-        mediaBytesCache.size > 1 &&
-        (mediaBytesCache.size > MAX_CACHED_MEDIA_FILES || cachedTotalBytes > MAX_CACHED_MEDIA_BYTES)
-      ) {
-        const oldestKey = mediaBytesCache.keys().next().value!;
-        if (oldestKey === absPath) break;
-        const removed = mediaBytesCache.get(oldestKey);
-        mediaBytesCache.delete(oldestKey);
-        if (removed) cachedTotalBytes = Math.max(0, cachedTotalBytes - removed.approxBytes);
+      if (entry.approxBytes > MAX_CACHED_MEDIA_BYTES) {
+        mediaBytesCache.delete(absPath);
+        return loaded;
+      }
+      cachedTotalBytes += entry.approxBytes;
+      for (const [key, item] of mediaBytesCache) {
+        if (mediaBytesCache.size <= MAX_CACHED_MEDIA_FILES && cachedTotalBytes <= MAX_CACHED_MEDIA_BYTES) break;
+        mediaBytesCache.delete(key);
+        cachedTotalBytes -= item.approxBytes;
       }
       return loaded;
     }),
@@ -170,39 +178,40 @@ export function readMediaBytes(absPath: string): Promise<LoadedMedia> {
   return entry.promise;
 }
 
-export function mediaBlobUrl(absPath: string): Promise<string> {
-  let pending = mediaBlobCache.get(absPath);
-  if (!pending) {
-    pending = readMediaBytes(absPath).then(({ bytes, mime }) => {
-      const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mime }));
-      activeBlobUrls.add(url);
-      return url;
+/** Share a URL while previews use it, including across synchronous effect restarts. */
+export function acquireMediaBlob(absPath: string) {
+  let entry = mediaBlobCache.get(absPath);
+  if (!entry) {
+    const url = readMediaBytes(absPath).then(({ bytes, mime }) =>
+      URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mime })),
+    );
+    entry = { url, users: 0 };
+    mediaBlobCache.set(absPath, entry);
+    url.catch(() => {
+      if (mediaBlobCache.get(absPath) === entry) mediaBlobCache.delete(absPath);
     });
-    pending.catch(() => {
-      if (mediaBlobCache.get(absPath) === pending) mediaBlobCache.delete(absPath);
-    });
-    if (mediaBlobCache.size >= MAX_CACHED_MEDIA_FILES) {
-      const oldest = mediaBlobCache.keys().next().value!;
-      const evicted = mediaBlobCache.get(oldest);
-      mediaBlobCache.delete(oldest);
-      void evicted?.then((url) => {
-        activeBlobUrls.delete(url);
-        URL.revokeObjectURL(url);
-      });
-    }
-    mediaBlobCache.set(absPath, pending);
   }
-  return pending;
+  entry.users++;
+  return {
+    url: entry.url,
+    release() {
+      if (--entry.users) return;
+      void entry.url.then(
+        (url) => {
+          if (entry.users) return;
+          if (mediaBlobCache.get(absPath) === entry) mediaBlobCache.delete(absPath);
+          URL.revokeObjectURL(url);
+        },
+        () => {},
+      );
+    },
+  };
 }
 
 export function invalidateMediaCache(): void {
-  mediaBytesCache.clear();
-  cachedTotalBytes = 0;
+  clearMediaBytes();
+  // Mounted previews release their own URLs when they leave the screen.
   mediaBlobCache.clear();
-  for (const url of activeBlobUrls) {
-    URL.revokeObjectURL(url);
-  }
-  activeBlobUrls.clear();
 }
 
 function joinPosix(dir: string, rel: string): string {

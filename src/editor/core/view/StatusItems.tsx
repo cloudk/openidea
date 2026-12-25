@@ -270,7 +270,7 @@ function CrumbNav({
     >
       {segments.map((s, i) => {
         const current = i === segments.length - 1;
-        const icon = s.nav?.kind === "dir" && !s.nav.root && !current ? undefined : s.icon;
+        const icon = inStatusBar || (s.nav?.kind === "dir" && !s.nav.root && !current) ? undefined : s.icon;
         return (
           // oxlint-disable-next-line react/no-array-index-key -- the `…` crumb and the last directory crumb can share a title; position disambiguates them
           <Fragment key={`${i}:${s.title}`}>
@@ -329,7 +329,7 @@ function CrumbNav({
 
 /**
  * IDEA new UI navigation bar (the top of the workbench, or the status bar
- * footer via `inStatusBar`): project › dirs › file › symbols, with icons;
+ * footer via `inStatusBar`): project › dirs › file › symbols, with icons only at the top;
  * clicking a segment opens a popup of its children.
  */
 export function Breadcrumbs({ className, inStatusBar = false }: { className?: string; inStatusBar?: boolean }) {
@@ -347,7 +347,7 @@ export function Breadcrumbs({ className, inStatusBar = false }: { className?: st
   const isDir = !!lead && lead.path === path && lead.dir;
   // The file crumb shows the icon the project tree and editor tabs show: a Java or Kotlin
   // file's code element (class, interface, …) once it resolves, the plain file icon before.
-  const filePresentation = useFilePresentation(path && !isDir ? path : "");
+  const filePresentation = useFilePresentation(!inStatusBar && path && !isDir ? path : "");
   const position = useProject((s) => s.settings?.appearance?.navigationBar);
   // The status bar is the default (where the bar lived before the three-state
   // choice), so the footer instance shows unless the user moved the bar to the

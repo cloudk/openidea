@@ -6,7 +6,7 @@
   flex-direction: column;
 }
 .toolbar {
-  height: 32px;
+  height: var(--h-panel-toolbar);
   flex: none;
   display: flex;
   align-items: center;

@@ -13,6 +13,7 @@ pub(crate) mod lines;
 mod literals;
 mod outline;
 mod php_align;
+mod php_type;
 mod property_keys;
 mod python_exports;
 mod python_facts;
@@ -41,6 +42,7 @@ pub use lines::{shift_pos, shift_range};
 pub use literals::{Literal, LiteralKind, SpellingKind, SpellingRegion};
 pub use outline::{merge_flavors, merge_impl_traits, merge_kinds, merge_visibility};
 pub use php_align::PhpAlignment;
+pub use php_type::PhpTypeKind;
 pub use property_keys::PropertyKey;
 pub use python_facts::{MethodBody, PythonClassFacts, PythonFacts, PythonMethodFacts, PythonSuppression};
 pub use python_fixtures::{

@@ -1,6 +1,6 @@
 /* PopupMenu: 6px vertical insets, 24px items with inset rounded selection, shortcuts right-aligned in secondary text. */
 .popup {
-  padding: 6px 0;
+  padding: var(--popup-pad-y, 6px) 0;
   min-width: 180px;
   overflow-x: hidden;
 }
@@ -33,7 +33,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-1-5);
+  gap: var(--item-content-gap, var(--space-1-5));
   height: var(--h-list-row);
   margin: 0 6px;
   padding: 0 8px 0 6px;
@@ -156,7 +156,7 @@
 .speedSearch {
   display: flex;
   align-items: center;
-  gap: var(--space-1-5);
+  gap: var(--item-content-gap, var(--space-1-5));
   height: var(--h-list-row);
   margin: 0 6px var(--space-1);
   padding: 0 8px 0 6px;

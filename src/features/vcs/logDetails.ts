@@ -7,6 +7,10 @@ import { create } from "zustand";
 
 const refVersions = create<Record<string, number>>(() => ({}));
 export function invalidateLogDetails(roots: readonly string[]) {
+  const changed = new Set(roots);
+  for (const entry of cache.values()) {
+    if (entry.repo && changed.has(entry.repo)) forget(entry);
+  }
   refVersions.setState((s) => Object.fromEntries(roots.map((root) => [root, (s[root] ?? 0) + 1])));
 }
 
@@ -30,6 +34,11 @@ interface Entry {
   expires?: number;
 }
 const cache = new Map<string, Entry>();
+// A new VCS version makes every previous cache key unreachable.
+useVcs.subscribe?.((state, previous) => {
+  if (state.version !== previous.version) cache.clear();
+});
+
 const pending: Entry[] = [];
 const batches = new Map<RequestId, Entry[]>();
 let scheduled = false;

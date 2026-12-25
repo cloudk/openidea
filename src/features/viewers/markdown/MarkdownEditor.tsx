@@ -111,7 +111,7 @@ import { isMarkdownPath, isMdxPath } from "../fileKinds";
 import { PreviewFind } from "./PreviewFind";
 import { attachPanZoom } from "../panZoom";
 import { createPreviewImageLoader, imageUrl, isPlaceholder, placeholderUrl, type ImageSize } from "../previewImages";
-import { mediaBlobUrl, resolveDocsRootAssetPath, resolveDocsRootDocLink } from "../previewMedia";
+import { acquireMediaBlob, resolveDocsRootAssetPath, resolveDocsRootDocLink } from "../previewMedia";
 import { usePreviewSourcePath } from "../usePreviewSourcePath";
 import { patchPreviewBlocks, hasPreviewBlocks, preparePreviewBlocks, needsPreviewPreparation } from "./previewBlocks";
 import { blocksOf } from "./previewGeometry";
@@ -1133,6 +1133,7 @@ function MarkdownPreview({
       }
       images.load(img, target.path);
     });
+    const releaseMedia: Array<() => void> = [];
     const mediaEls = [...root.querySelectorAll<HTMLMediaElement>("video[data-src], audio[data-src]")];
     mediaEls.forEach((media) => {
       const src = media.dataset.src ?? "";
@@ -1142,7 +1143,9 @@ function MarkdownPreview({
         return;
       }
       const loadMediaPath = (targetPath: string) => {
-        mediaBlobUrl(targetPath).then(
+        const blob = acquireMediaBlob(targetPath);
+        releaseMedia.push(blob.release);
+        blob.url.then(
           (blobUrl) => {
             if (!live) return;
             if (!media.getAttribute("preload")) media.preload = "metadata";
@@ -1203,6 +1206,7 @@ function MarkdownPreview({
       live = false;
       highlighting.dispose();
       images.dispose();
+      for (const release of releaseMedia) release();
       for (const load of held) load.remove();
       for (const img of imgs) {
         img.onload = null;

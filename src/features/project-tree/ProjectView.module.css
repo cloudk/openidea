@@ -43,6 +43,13 @@
   flex: none;
   color: var(--fg-icon);
 }
+:global(:root[data-plugin-theme="myrrr.atom-one-themes/atom-one-dark"])
+  :is([data-project-icon="folder"], [data-project-icon="folder-open"])
+  .icon
+  > path {
+  fill: var(--neo-folder);
+  stroke: var(--neo-fg);
+}
 .faded {
   opacity: 0.55;
 }

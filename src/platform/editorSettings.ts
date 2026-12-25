@@ -205,7 +205,7 @@ export const EDITOR_EXTRA_DEFAULTS = {
     renderDocComments: false,
     distractionFreeWidth: 80,
   },
-  breadcrumbs: { show: true, placement: "bottom", disabledLanguages: [] as string[] },
+  breadcrumbs: { show: false, placement: "bottom", disabledLanguages: [] as string[] },
   completion: {
     matchCase: true,
     caseSensitivity: "first",

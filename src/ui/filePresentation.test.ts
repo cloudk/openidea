@@ -19,6 +19,19 @@ const type = (kind: JvmPresentation["kind"]): JvmPresentation => ({
 const icon = (path: string, info: JvmPresentation | null = null, spring = false) =>
   presentationIcon(`/p/${path}`, info, roots, "/p", spring);
 
+it.each([
+  ["class", "class"],
+  ["interface", "interface"],
+  ["enum", "enum"],
+  ["abstractClass", "php-abstract"],
+  ["trait", "php-trait"],
+] as const)("shows the PHP %s icon", (phpKind, expected) => {
+  const name = presentationIcon("/p/Example.php", { phpKind }, roots, "/p", false);
+  expect(name).toBe(expected);
+  expect(iconMarkup(name)).toContain("<svg");
+  expect(icon("script.php")).toBe("file-php");
+});
+
 describe("JVM file presentation", () => {
   it("keeps a Java exception icon in test sources", () => {
     expect(icon("src/test/java/Fixture.java", type("exception"))).toBe("exception");

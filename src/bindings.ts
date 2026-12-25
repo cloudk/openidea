@@ -3498,6 +3498,8 @@ export const commands = {
 	/**  Parent first, the root last. */
 	ancestors: SyntaxNode[],
 } | null, IdeError>(__TAURI_INVOKE("syntax_node_at", { doc, range, request })),
+	/**  One result per visible PHP file, in request order. Unreadable files keep their file icon. */
+	syntaxPhpTypes: (paths: string[]) => typedError<(PhpTypeKind | null)[], IdeError>(__TAURI_INVOKE("syntax_php_types", { paths })),
 	/**
 	 *  The code at `pos` written the other way (Ruby's `if !a` as `unless a`, `{ }` as `do end`), or
 	 *  nothing.
@@ -18637,6 +18639,8 @@ export type PhpSettings_Serialize = {
 	/**  What Reformat Code formats PHP files with. */
 	formatter: PhpFormatterChoice,
 };
+
+export type PhpTypeKind = "class" | "abstractClass" | "interface" | "enum" | "trait";
 
 /**  A PHP interpreter's version and the Xdebug it loads. */
 export type PhpXdebug = {

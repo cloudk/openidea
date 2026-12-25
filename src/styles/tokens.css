@@ -423,18 +423,15 @@ html[data-os="windows"] {
   --h-header: 40px;
   /* JBUI.CurrentTheme.ToolWindow.defaultHeaderHeight(): 41, no Islands override. */
   --h-toolwindow-header: 41px;
+  --h-panel-toolbar: 32px;
   --w-toolwindow-toolbar: 32px;
   --size-icon-button-small: 20px;
   --h-tabbar: 38px;
   --h-tab: 28px;
   --h-row: 24px;
   --h-list-row: 24px;
-  /* IdeStatusBarImpl: a widget's label height + StatusBar.Widget.widgetInsets 6,8, at least 20;
-     the islands end 3px above it (Island.borderWidth 6 / 2), as they do below the toolbar. */
-  --h-statusbar: 32px;
-  /* StatusBar.Breadcrumbs.navBarInsets 3,0,4,4 put the breadcrumbs half a pixel above the
-     middle; compact mode's navBarInsets.compact 1,0,1,4 centres them. */
-  --statusbar-crumbs-lift: 1px;
+  /* Use the compact status bar in both desktop densities. */
+  --h-statusbar: 24px;
   --island-edge: 3px;
   --h-navigationbar: 26px;
   --h-field: 28px;
@@ -1686,22 +1683,52 @@ html[data-os="windows"] {
   --shadow-stripe-tooltip: var(--shadow-tooltip);
 }
 
-/* PhpStorm Neo Night colours for the Project pane alongside Atom One Dark. */
-:root[data-plugin-theme="myrrr.atom-one-themes/atom-one-dark"] [data-toolwindow="project"] {
-  --fg: #979fad;
+/* PhpStorm Neo Night, paired with Atom One Dark in OpenPHP. */
+:root[data-plugin-theme="myrrr.atom-one-themes/atom-one-dark"] {
+  --neo-bg: #282c34;
+  --neo-fg: #979fad;
+  --neo-selected: #ffffff;
+  --neo-folder: #59626f;
+  --neo-tab-bg: #383e49;
+  --neo-hover: #383d48;
+  --neo-tab-underline: #2979ff;
+  --neo-tab-inactive: #6b727d;
+  --neo-tab-border: #2f333d;
+}
+:root[data-plugin-theme="myrrr.atom-one-themes/atom-one-dark"]:not([data-touch]) {
+  --neo-chrome-height: 32px;
+  --neo-chrome-size: calc(var(--fs-ui) - 1px);
+
+  & :is([data-toolwindow="project"], [data-toolwindow="structure"]) {
+    --h-toolwindow-header: var(--neo-chrome-height);
+    --fs-chrome: var(--neo-chrome-size);
+  }
+}
+:root[data-plugin-theme="myrrr.atom-one-themes/atom-one-dark"]
+  :is([data-toolwindow="project"], [data-toolwindow="structure"]) {
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  --bg-toolbar-hover: var(--neo-hover);
+  --bg-toolbar-pressed: var(--neo-tab-bg);
+  --fg: var(--neo-fg);
   --fg-strong: var(--fg);
   --fg-emphasis: var(--fg);
   --fg-muted: var(--fg);
-  --fg-subtle: var(--fg);
+  --fg-subtle: color-mix(in srgb, var(--fg) 85%, var(--neo-bg));
+  --fg-faint: var(--fg-subtle);
   --fg-icon: var(--fg);
   --bg-tree-hover: #303540;
-  --bg-tree-selected-inactive: #303540;
+  --bg-tree-selected-inactive: var(--bg-tree-hover);
   --bg-tree-selected: #2979ff50;
 }
 :root[data-plugin-theme="myrrr.atom-one-themes/atom-one-dark"]
-  [data-toolwindow="project"]
+  :is([data-toolwindow="project"], [data-toolwindow="structure"])
   [role="treeitem"][aria-selected="true"] {
-  --fg-strong: #ffffff;
+  --fg: var(--neo-selected);
+  --fg-icon: var(--fg);
+  --fg-strong: var(--fg);
+  --fg-muted: var(--fg);
+  --fg-subtle: var(--fg);
 }
 
 :root[data-color-theme="solarized-light"] {
@@ -1815,6 +1842,26 @@ html[data-os="windows"] {
  * RunWidget.toolbarHeight 26, Island.borderWidth 4, chrome fontSizeOffset -1.
  * Swing `arc` is a diameter, so radii here are half of it.
  */
+:root[data-compact]:not([data-touch]) {
+  --toolbar-item-gap: var(--space-1-5);
+  --toolbar-dropdown-pad-start: var(--space-1-5);
+  --toolbar-dropdown-pad-end: var(--space-1);
+  --toolbar-dropdown-gap: var(--space-1);
+  --h-panel-toolbar: 26px;
+  --w-toolwindow-toolbar: 26px;
+  --h-navigationbar: 22px;
+  --line-number-pad: var(--space-0-5);
+  --fold-gutter-width: 12px;
+  --change-lane-width: 3px;
+  --diff-number-inner: var(--space-1);
+  --diff-number-outer: var(--space-2);
+  --lookup-line-height: 1.5;
+  --panel-group-gap: var(--space-1);
+  --popup-pad-y: var(--space-1);
+  --item-content-gap: var(--space-1);
+  --tree-content-gap: var(--space-0-5);
+}
+
 :root[data-compact] {
   --h-titlebar: 32px;
   --titlebar-tool-button: 26px;
@@ -1825,8 +1872,6 @@ html[data-os="windows"] {
   --h-tab: 24px;
   --h-row: 22px;
   --h-list-row: 22px;
-  --h-statusbar: 24px;
-  --statusbar-crumbs-lift: 0px;
   --island-edge: 2px;
   --stripe-icon-button: 24px;
   --stripe-outer-padding: 4px;

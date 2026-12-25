@@ -11,6 +11,20 @@
   color: var(--fg-strong);
   font-size: var(--fs-chrome);
 }
+:global(:root[data-plugin-theme="myrrr.atom-one-themes/atom-one-dark"]:not([data-touch]))
+  .bar:not(.minimal, .compactHeader, .dialogBar) {
+  --h-titlebar: var(--neo-chrome-height);
+  --titlebar-tool-button: 26px;
+  --h-toolbar-widget: 26px;
+  --titlebar-pad-top: 0px;
+  --fs-chrome: var(--neo-chrome-size);
+  --fg-strong: var(--neo-fg);
+  --fg-secondary: var(--neo-fg);
+  --bg-toolbar-hover: var(--neo-hover);
+  --bg-toolbar-pressed: var(--neo-tab-bg);
+  background: var(--neo-bg);
+  font-family: var(--font-ui);
+}
 /* Room for the native macOS traffic lights, including in full screen (#4746). WebStorm 2026.3's first
    toolbar widget starts 83px in, its project badge at 93px. */
 .overlay {
@@ -109,8 +123,8 @@
 }
 .avatar {
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -118,12 +132,10 @@
   background: linear-gradient(135deg, var(--project-color), var(--project-color-end));
   color: var(--fg-button-primary);
   --icon-color: currentColor;
-  /* WebStorm 2026.3 draws the initials in JetBrains Mono at the label size (cap height 9.5px). */
   font-family: var(--font-mono);
-  font-size: var(--fs-ui);
+  font-size: 10px;
   font-weight: 400;
 }
-/* IDEA compact: the avatar follows MainToolbar.Button.iconSize (20 → 16). */
 .avatar:has(> img) {
   background: none;
 }
@@ -132,12 +144,7 @@
   overflow: visible;
   --remote-badge-ring: var(--bg-frame);
 }
-:global(:root[data-compact]) .avatar {
-  width: 16px;
-  height: 16px;
-  font-size: 10px;
-}
-:global(:root[data-compact]) .avatar .remoteCorner {
+.avatar .remoteCorner {
   right: -2px;
   bottom: -2px;
   width: 10px;
@@ -145,7 +152,7 @@
   border-radius: 3px;
   border-width: 1px;
 }
-:global(:root[data-compact]) .avatar .remoteCorner svg {
+.avatar .remoteCorner svg {
   width: 7px;
   height: 7px;
 }

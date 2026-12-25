@@ -64,6 +64,6 @@ export async function initializeWorkbenchWindow(options: { phone?: boolean } = {
 }
 
 export async function bootWorkbenchWindow(): Promise<void> {
-  mountWindowRoot(await initializeWorkbenchWindow(), { prefetchLazy: true });
+  mountWindowRoot(await initializeWorkbenchWindow(), { warmEditor: true });
   logStartupAfterFirstPaint();
 }

@@ -71,7 +71,7 @@
 .popup {
   display: flex;
   flex-direction: column;
-  padding: 6px 0;
+  padding: var(--popup-pad-y, 6px) 0;
   overflow: hidden;
 }
 /* The list shrinks with a popup fitted to a short window, so the row it scrolls to stays visible. */

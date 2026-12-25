@@ -2,10 +2,10 @@ import { create } from "zustand";
 import { useFormFactor } from "@/platform/formFactor";
 
 /**
- * Settings › Appearance › Compact mode, for sizes set from JS (virtualised rows,
- * icon props). CSS reads the same switch from `:root[data-compact]` (tokens.css).
+ * Settings › Appearance › Compact mode, for virtualised rows.
+ * CSS reads the same switch from `:root[data-compact]` (tokens.css).
  * Steps follow IDEA's Islands theme `*.compact` keys: rows −2 (Tree/List 24 → 22,
- * VCS log 26 → 24), main-toolbar and stripe icons 20 → 16. On a touch screen
+ * VCS log 26 → 24). On a touch screen
  * (`platform/formFactor`) rows grow instead and compact mode is ignored; CSS reads
  * that from `:root[data-touch]`.
  */
@@ -36,8 +36,6 @@ export function useRowHeight(base = 24): number {
 }
 
 /** Icon size for window chrome: main toolbar, run widget, tool window stripes. */
-export function useChromeIconSize(base = 20): number {
-  const compact = useCompactMode();
-  const touch = useFormFactor((s) => s.touch);
-  return compact && !touch ? base - 4 : base;
+export function useChromeIconSize(): number {
+  return useFormFactor((s) => (s.touch ? 20 : 16));
 }

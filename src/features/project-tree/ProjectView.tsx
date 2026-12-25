@@ -77,6 +77,8 @@ import {
   type TreeRowState,
   type WindowLeaveWatch,
 } from "@/ui";
+import { useFormFactor } from "@/platform/formFactor";
+import { useCompactMode } from "@/ui/density";
 import { badgeKind } from "@/ui/symbolKind";
 import { projectScopeForPath } from "@/ui/folderPresentation";
 import { isConfiguredLibraryDirectory, prepareLibraryTargets } from "./addLibrary";
@@ -94,7 +96,7 @@ import {
 import { lspRequest, withDocument } from "@/features/code-insight/ipc";
 import { isVirtualUri } from "@/platform/virtualDocs";
 import { isClassFile } from "@/platform/classFiles";
-import { classKindIcon, presentationBadge, presentationIcon, useJvmPresentation } from "@/ui/filePresentation";
+import { classKindIcon, presentationBadge, presentationIcon, useCodePresentation } from "@/ui/filePresentation";
 import { useClassKind } from "@/ui/classKinds";
 import {
   isModuleFolder,
@@ -541,7 +543,7 @@ const Row = memo(function Row({
   const projectType = useProjectTree((s) =>
     s.members && node.root && !node.icon ? s.projectTypes.get(node.path) : undefined,
   );
-  const file = useJvmPresentation(node.dir || node.placeholder ? "" : node.path, node.entry?.mtimeMs);
+  const file = useCodePresentation(node.dir || node.placeholder ? "" : node.path, node.entry?.mtimeMs);
   const libraryClass = !node.dir && !node.placeholder && !node.icon && node.readOnly && /\.class$/i.test(node.path);
   const classKind = useClassKind(libraryClass ? node.path : "");
   const expanded = useProjectTree((s) => node.dir && s.expanded.has(node.key));
@@ -924,6 +926,8 @@ export function ProjectView() {
   const revealRequest = useProjectTree((s) => s.revealRequest);
   const options = useProjectTree((s) => s.options);
   const home = useHomeDir((s) => s.home);
+  const compact = useCompactMode();
+  const touch = useFormFactor((s) => s.touch);
   const handle = useRef<TreeHandle | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -1675,6 +1679,7 @@ export function ProjectView() {
         </div>
       )}
       <Tree<ProjectNode>
+        indent={compact && !touch ? 14 : undefined}
         stickyScroll
         horizontalScroll={options.horizontalScroll}
         // Windows and Linux keep the native horizontal scrollbar, visible while the tree overflows.

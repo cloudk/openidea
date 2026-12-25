@@ -1,5 +1,6 @@
 /* Islands: the status bar sits on the frame background, no divider. */
 .bar {
+  --fs-chrome: var(--fs-small);
   height: var(--h-statusbar);
   flex: none;
   display: flex;

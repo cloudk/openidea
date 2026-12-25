@@ -430,8 +430,13 @@ export const viewerTheme = EditorView.theme(
       color: "var(--fg-gutter)",
       border: "none",
     },
-    ".cm-lineNumbers .cm-gutterElement": { padding: "0 8px 0 12px", minWidth: "32px" },
-    ".cm-gutters-after .cm-lineNumbers .cm-gutterElement": { padding: "0 12px 0 8px" },
+    ".cm-lineNumbers .cm-gutterElement": {
+      padding: "0 var(--diff-number-inner, 8px) 0 var(--diff-number-outer, 12px)",
+      minWidth: "calc(12px + var(--diff-number-inner, 8px) + var(--diff-number-outer, 12px))",
+    },
+    ".cm-gutters-after .cm-lineNumbers .cm-gutterElement": {
+      padding: "0 var(--diff-number-outer, 12px) 0 var(--diff-number-inner, 8px)",
+    },
     // A mirrored pane's overview lane has its own column on the outer edge, clear of the text and
     // of the gutters by the divider.
     "&.cm-diffMirrored .cm-openidea-overview": { right: "auto", left: "0" },

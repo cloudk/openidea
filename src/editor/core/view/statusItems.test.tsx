@@ -72,6 +72,14 @@ const caret = (line: number, col: number): EditorStatus => ({
 });
 
 describe("caret-driven status widgets", () => {
+  it("hides code breadcrumbs by default even when the caret is inside a class", () => {
+    useProject.setState({ settings: null });
+    useOutline.setState({ [PATH]: [item("Orders", 0, 40)] });
+    useEditorStatus.setState({ status: caret(3, 4) });
+    render(<CodeBreadcrumbs path={PATH} tabId="t1" position="bottom" />);
+    expect(screen.queryByRole("navigation", { name: "Code breadcrumbs" })).toBeNull();
+  });
+
   it("re-render when the symbol at the caret changes, not on every caret move", () => {
     useProject.setState({
       project: {
@@ -82,7 +90,10 @@ describe("caret-driven status widgets", () => {
         isGit: false,
         workspace: { version: 1, name: "Workspace", projects: ["/a", "/b"] },
       },
-      settings: { appearance: { navigationBar: "top" } } as unknown as Settings,
+      settings: {
+        appearance: { navigationBar: "top" },
+        editor: { breadcrumbs: { show: true, placement: "bottom", disabledLanguages: [] } },
+      } as unknown as Settings,
     });
     useOutline.setState({ [PATH]: [item("Orders", 0, 40, [item("place", 2, 10), item("cancel", 12, 20)])] });
     act(() => useEditorStatus.setState({ status: caret(3, 4) }));
@@ -214,6 +225,7 @@ it("shows the member and its directories in workspace breadcrumbs", async () => 
   useEditorStatus.setState({ status: { ...caret(0, 0), path: "/b/src/file.ts" } });
   const view = render(<Breadcrumbs inStatusBar />);
   expect(screen.getByRole("navigation", { name: "Breadcrumbs" }).textContent).toBe("bsrcfile.ts");
+  expect(view.container.querySelector("button svg")).toBeNull();
   view.unmount();
   useProject.setState({ project: null });
 });

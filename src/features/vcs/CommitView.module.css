@@ -26,7 +26,7 @@
 }
 .toolbar {
   flex: none;
-  height: 32px;
+  height: var(--h-panel-toolbar);
   display: flex;
   align-items: center;
   gap: var(--space-0-5);
@@ -35,7 +35,7 @@
 .changesToolbar {
   composes: toolWindowActions from "../../ui/Toolbar.module.css";
   height: auto;
-  min-height: 32px;
+  min-height: var(--h-panel-toolbar);
   flex-wrap: wrap;
   column-gap: var(--space-2);
   padding-block: var(--space-0-5);
@@ -156,7 +156,7 @@
   flex: none;
   /* The legend shortens with the row's width (IDEA's compact CommitStatusPanel). */
   container-type: inline-size;
-  min-height: 32px;
+  min-height: var(--h-panel-toolbar);
   display: flex;
   flex-wrap: wrap;
   align-items: center;

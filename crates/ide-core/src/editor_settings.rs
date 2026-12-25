@@ -151,7 +151,7 @@ pub struct BreadcrumbsSettings {
 
 impl Default for BreadcrumbsSettings {
     fn default() -> Self {
-        Self { show: true, placement: "bottom".into(), disabled_languages: Vec::new() }
+        Self { show: false, placement: "bottom".into(), disabled_languages: Vec::new() }
     }
 }
 

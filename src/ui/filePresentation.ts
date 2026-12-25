@@ -1,8 +1,16 @@
-/** Visible-file JVM presentation: one bounded IPC batch, shared cache and watcher. */
+/** Visible-file JVM and PHP presentation: one bounded IPC batch, shared cache and watcher. */
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";
 import { fileIconName, fileIconsForCode, useFileIconRevision, type IconName } from "./icons";
-import { call, commands, isTauri, onIdeEvent, type ClassKind, type JvmPresentation } from "@/platform/ipc";
+import {
+  call,
+  commands,
+  isTauri,
+  onIdeEvent,
+  type ClassKind,
+  type JvmPresentation,
+  type PhpTypeKind,
+} from "@/platform/ipc";
 import { insideAnyOf } from "@/platform/paths";
 import { basename, relativePath, useProject } from "@/platform/project";
 import { rootFor, type RootFolder } from "@/platform/languageSettings";
@@ -11,12 +19,21 @@ import { useProjectPresentation } from "@/platform/projectPresentation";
 import { projectScopeForPath } from "./folderPresentation";
 
 const JVM = /\.(java|kt|class)$/;
+const PHP = /\.php$/i;
+const supported = (path: string) => JVM.test(path) || PHP.test(path);
 const MAX_CACHE = 4096;
 const pending = new Map<string, number>();
 const visible = new Map<string, number>();
 const versions = new Map<string, number>();
 const mtimes = new Map<string, number>();
-type Entry = JvmPresentation & { bases?: string[] };
+type Entry =
+  | (JvmPresentation & { bases?: string[] })
+  | {
+      phpKind: PhpTypeKind;
+      bases?: never;
+      runnable?: never;
+      deprecated?: never;
+    };
 const cache = create<{ entries: ReadonlyMap<string, Entry | null> }>(() => ({ entries: new Map() }));
 // The first request for a leaf doesn't know which changes can invalidate it until IPC returns.
 const changedBases = new Set<string>();
@@ -28,7 +45,7 @@ let dispose: (() => void) | undefined;
 let users = 0;
 
 function enqueue(path: string) {
-  if (!JVM.test(path) || cache.getState().entries.has(path) || !isTauri()) return;
+  if (!supported(path) || cache.getState().entries.has(path) || !isTauri()) return;
   pending.set(path, versions.get(path) ?? 0);
   if (!running && !timer)
     timer = setTimeout(() => {
@@ -38,7 +55,9 @@ function enqueue(path: string) {
 }
 async function flush() {
   if (running) return;
-  const batch = [...pending].filter(([p]) => visible.has(p)).slice(0, 64);
+  const mounted = [...pending].filter(([path]) => visible.has(path));
+  const php = PHP.test(mounted[0]?.[0] ?? "");
+  const batch = mounted.filter(([path]) => PHP.test(path) === php).slice(0, 64);
   pending.clear();
   if (!batch.length) return;
   running = true;
@@ -46,19 +65,30 @@ async function flush() {
   const index = indexGeneration;
   changedBases.clear();
   try {
-    const results = await call(commands.jvmFilePresentations(batch.map(([p]) => p)));
+    const paths = batch.map(([path]) => path);
+    const results = new Map<string, Entry>();
+    if (php) {
+      const kinds = await call(commands.syntaxPhpTypes(paths));
+      kinds.forEach((phpKind, i) => {
+        if (phpKind) results.set(paths[i]!, { phpKind });
+      });
+    } else {
+      for (const result of await call(commands.jvmFilePresentations(paths))) {
+        results.set(result.path, { ...result.presentation, bases: result.bases });
+      }
+    }
     if (gen !== epoch) return;
     const entries = new Map(cache.getState().entries);
     for (const [path, version] of batch) {
       if ((versions.get(path) ?? 0) !== version) continue;
-      const result = results.find((r) => r.path === path);
+      const result = results.get(path);
       const bases = result?.bases;
       if (bases?.length && (index !== indexGeneration || bases.some((base) => changedBases.has(base)))) {
         enqueue(path);
         continue;
       }
       entries.delete(path);
-      entries.set(path, result ? { ...result.presentation, bases } : null);
+      entries.set(path, result ?? null);
     }
     while (entries.size > MAX_CACHE) entries.delete(entries.keys().next().value!);
     cache.setState({ entries });
@@ -98,7 +128,7 @@ export function invalidateFilePresentations(paths: readonly string[], reindexed 
   for (const p of visible.keys()) enqueue(p);
 }
 function mount(path: string) {
-  if (!JVM.test(path)) return () => {};
+  if (!supported(path)) return () => {};
   if (users++ === 0) {
     cache.setState({ entries: new Map() });
     mtimes.clear();
@@ -180,13 +210,21 @@ const KOTLIN_KINDS: Record<NonNullable<JvmPresentation["kind"]>, IconName> = {
   object: "kotlin-object",
 };
 
-/** The code element icon of a Java/Kotlin file, or null when it has none (no declaration, not loaded yet). */
+const PHP_KINDS: Record<PhpTypeKind, IconName> = {
+  class: "class",
+  abstractClass: "php-abstract",
+  interface: "interface",
+  enum: "enum",
+  trait: "php-trait",
+};
+
 function codeIcon(
   path: string,
-  info: JvmPresentation | null | undefined,
+  info: Entry | null | undefined,
   roots: readonly RootFolder[],
   root: string | null,
 ): IconName | null {
+  if (info && "phpKind" in info) return PHP_KINDS[info.phpKind];
   if (!info?.kind) return null;
   const name = basename(path);
   const role = root ? rootFor(roots, relativePath(root, path))?.kind : null;
@@ -199,7 +237,7 @@ function codeIcon(
 
 export function presentationIcon(
   path: string,
-  info: JvmPresentation | null | undefined,
+  info: Entry | null | undefined,
   roots: readonly RootFolder[],
   root: string | null,
   spring: boolean,
@@ -216,18 +254,18 @@ export function presentationIcon(
 /** The code element icon, as a corner badge, while the file icon theme's icon stands in for it. */
 export function presentationBadge(
   path: string,
-  info: JvmPresentation | null | undefined,
+  info: Entry | null | undefined,
   roots: readonly RootFolder[],
   root: string | null,
 ): IconName | null {
   return fileIconsForCode() ? codeIcon(path, info, roots, root) : null;
 }
 
-export function useJvmPresentation(path: string, mtime?: number | null) {
+export function useCodePresentation(path: string, mtime?: number | null) {
   useEffect(() => (path ? mount(path) : undefined), [path]);
   // Directory refresh metadata also invalidates results if a watcher event was missed.
   useEffect(() => {
-    if (mtime != null && JVM.test(path)) {
+    if (mtime != null && supported(path)) {
       const previous = mtimes.get(path);
       mtimes.set(path, mtime);
       if (previous !== undefined && previous !== mtime) invalidateFilePresentations([path]);
@@ -241,7 +279,7 @@ const EMPTY_ATTACHED: AttachedProject[] = [];
 
 export function useFilePresentation(path: string, mtime?: number | null) {
   useFileIconRevision();
-  const info = useJvmPresentation(path, mtime);
+  const info = useCodePresentation(path, mtime);
   const roots = useEffectiveRoots();
   const detected = useDetectedRoots();
   const root = useProject((s) => s.project?.root ?? null);

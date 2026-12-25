@@ -321,15 +321,16 @@ export const openideaTheme = EditorView.theme({
     userSelect: "none",
   },
   ".cm-lineNumbers .cm-gutterElement, .cm-openidea-stickyNumber": {
-    minWidth: "calc(max(16px, var(--openidea-editor-font-size, var(--fs-code))) + var(--space-2))",
-    paddingInline: "var(--space-1)",
+    minWidth:
+      "calc(max(16px, var(--openidea-editor-font-size, var(--fs-code))) + 2 * var(--line-number-pad, var(--space-1)))",
+    paddingInline: "var(--line-number-pad, var(--space-1))",
     fontSize: "max(1px, calc(var(--openidea-editor-font-size, var(--fs-code)) - 1px))",
     textAlign: "right",
     fontVariantNumeric: "tabular-nums",
   },
   ".cm-activeLineGutter": { backgroundColor: "var(--editor-caret-row)" },
   ".cm-lineNumbers .cm-activeLineGutter": { color: "var(--editor-line-number-current)" },
-  ".cm-openidea-lane": { width: "4px" },
+  ".cm-openidea-lane": { width: "var(--change-lane-width, 4px)" },
   ".cm-openidea-lane .cm-gutterElement": { padding: "0", position: "relative" },
   ".cm-openidea-laneBar": {
     position: "absolute",
@@ -359,7 +360,7 @@ export const openideaTheme = EditorView.theme({
     borderBottom: "3px solid transparent",
     borderLeft: "6px solid var(--lane-color)",
   },
-  ".cm-foldGutter": { width: "16px" },
+  ".cm-foldGutter": { width: "var(--fold-gutter-width, 16px)" },
   ".cm-foldGutter .cm-gutterElement": {
     display: "flex",
     alignItems: "center",
